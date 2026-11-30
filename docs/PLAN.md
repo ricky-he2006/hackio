@@ -1,0 +1,116 @@
+# Disco v1 — Expansion plan
+
+Goal: turn Disco from a planning-with-friends web app into a daily-life iOS app (Expo / React Native) built around a named companion, while keeping the current look. Product rules live in [DECISIONS.md](DECISIONS.md); approved screen designs live in [mocks/](mocks/SCREENS.md).
+
+## 1. What exists today
+
+| Area | Today | Files |
+| --- | --- | --- |
+| Frontend | Browser-native ES modules, no build step, hand-written view stack. ~30 screens: welcome, quick rate, chat, chats/thread, feed, place, log/rate, catalog, add item, profile, friend profile, friends, add friends, adventures (list + `calendarView`), adventure draft, working/approve/invite/changed/change/details, facts, notifications, settings, invite preview, login. | `public/app.js`, `public/styles.css`, `public/fonts/` |
+| Styling | Plain CSS with design tokens on `:root` (no Tailwind). 2px ink borders, hard offset shadows, tilted stickers. Fonts self-hosted: Bricolage Grotesque, Hanken Grotesk, Caveat. | `public/styles.css` |
+| Backend | Zero-dependency Node 22 HTTP server; bearer-token sessions (scrypt passwords, hashed tokens); SSE revision pings; strict origin/host checks. | `server.mjs` |
+| Persistence | `node:sqlite`, but the whole app state is **one AES-256-GCM-sealed JSON blob**. No relational tables. | `lib/data.mjs` |
+| Agent / LLM | `Engine` class: recommendations from friends' quotes, private per-agent constraint evaluation, bounded 3-round negotiation, typed coordination messages, memory with consent, proactive shared-venue suggestions, a private "Disco" busy calendar with double-booking protection. Providers: Gemini / NVIDIA / deterministic local fallback. | `lib/engine.mjs`, `lib/providers.mjs` |
+| Data | Seed workbook → `data/seed.json` (4 main + 32 fictional users, 308 synthetic opinions, 4,251 OSM places). | `data/`, `scripts/import_seed.py` |
+| Tests | `node --test`: auth, plan lifecycle, privacy projection, security, UI string checks. CI runs `npm run check` + gitleaks. | `tests/`, `.github/workflows/ci.yml` |
+
+### Reusable as-is or nearly so
+- **Engine logic** (recommendation ranking, private evaluation, negotiation state machine `drafting → negotiating → awaiting_approval → invited → confirmed`, allowance rounding, diet evidence rules, coarse free-time phrasing). This is the "original Disco core" and is ported, not rewritten.
+- **Privacy rules** already match v1 intent: other users' context never serializes; companion-to-companion messages are already fixed typed codes, not prose.
+- **Provider abstraction** in `lib/providers.mjs` → becomes the `strong`/`fast` LLM wrapper.
+- **Design tokens** in `styles.css` → become `app/theme.ts`.
+- **Fonts** (`.woff2` here; we'll ship the `.ttf` equivalents of the same OFL families for `expo-font`).
+- **Seed data** → feeds the Phase 8 seed script.
+
+### What does not carry over
+- The single encrypted JSON blob cannot support Row Level Security, Realtime, or per-table migrations.
+- Password accounts → replaced by Sign in with Apple / Google.
+- DOM view stack → replaced by Expo Router screens.
+
+## 2. Backend mapping (decision)
+
+**Keep the engine, replace the storage.** The existing server is working and well-tested, but its storage model is incompatible with the required RLS-enforced visibility rules. So:
+
+| Concern | v1 home | Why |
+| --- | --- | --- |
+| Auth | Supabase Auth (Apple + Google providers) | Required providers; issues JWTs that RLS understands. |
+| Data | Supabase Postgres, SQL migrations in `supabase/migrations/`, RLS on every table | Visibility table in DECISIONS.md must be enforced in the database. |
+| Files | Supabase Storage (review photos, avatar backgrounds, item art catalog) | Remote catalog so new items ship without an app update. |
+| Live updates | Supabase Realtime (replaces SSE) | Same "revision ping" model, now per-row. |
+| API + agent | `server/` — the existing Node engine ported to TypeScript, running as a small Node service (Hono) that verifies the Supabase JWT and uses a service-role client only inside narrowly scoped functions (coins, achievements, holds) | The engine is too large and stateful for a clean Edge Function split; one Node service is simpler to test and keeps the current test suite meaningful. Thin Edge Functions only where Supabase requires them (e.g. webhooks if hosted there). |
+| Durable workflows | Inngest functions in `server/inngest/` | Invite → wait days → respond → confirm flows, biweekly taste rewrite, polling, digests. |
+| LLM | `server/llm/` with `strong` / `fast` tiers; model names + keys from env; Gemini / NVIDIA / Anthropic / local adapters | Provider-agnostic, as required. |
+
+The web app (`public/`, `server.mjs`, `lib/`) stays in the repo and keeps passing its tests until Phase 2 cuts the mobile app over to the new backend; it is removed (or archived to `legacy/`) in Phase 8.
+
+### Target layout
+```
+apps/mobile/            Expo Router app (TypeScript, dev build)
+  app/                  routes: (onboarding)/, (tabs)/chat|feed|adventures|you, hold/[id], shop, reward, check-in
+  src/theme.ts          all colors, spacing, radii, shadows, type sizes
+  src/components/       Button, Sticker, Card, Pill, TabBar, Companion, CoinIcon, FlameIcon, SegmentedBar, ...
+  ios/ShareExtension/   share-sheet target (Phase 4)
+server/                 Node + TypeScript API, engine port, llm/, inngest/, integrations/
+supabase/migrations/    SQL schema + RLS
+packages/shared/        types shared by app and server (API contracts, companion-message schema)
+```
+
+## 3. Styling approach
+The web app uses plain CSS, not Tailwind, so per the brief we **do not** use NativeWind. Styles are `StyleSheet` objects built from `src/theme.ts`. Mock values (inline `style` attributes) are copied literally into component styles. CSS `box-shadow: Npx Npx 0` (no blur) is reproduced with an offset sibling view, because iOS `shadowRadius: 0` shadows are fine but don't follow border radii reliably on Android; on iOS we use native shadow with `shadowRadius: 0, shadowOpacity: 1`.
+
+## 4. Phase checklist
+
+### Phase 0 — Orientation
+- [x] Read `docs/mocks/SCREENS.md` and all `.dc.html` mocks
+- [x] Explore repo
+- [x] Write `docs/PLAN.md` and `docs/DECISIONS.md`
+
+### Phase 1 — Port to Expo / React Native
+- [ ] Toolchain available (Node 22+, Xcode + iOS Simulator, CocoaPods) — **blocked, see STATUS**
+- [ ] Scaffold `apps/mobile` (Expo SDK, TypeScript, Expo Router, dev client)
+- [ ] `src/theme.ts` from `public/styles.css` tokens; fonts via `expo-font`; icons via `react-native-svg`
+- [ ] Shared components (button, card, sticker, pill, tab bar, header, chat bubble, sheet)
+- [ ] Port every existing screen 1:1 against the current Node API (temporary, until Phase 2)
+- [ ] Planning, recommendations, takes work on iOS Simulator
+- [ ] Typecheck, lint, tests pass; commit
+
+### Phase 2 — Auth + backend foundation
+- [ ] Supabase project / local stack; migrations for core tables
+- [ ] Sign in with Apple + Google
+- [ ] RLS for every table; RLS tests (pgTAP or SQL test script)
+- [ ] Friendships, blocks, reports
+- [ ] Port engine to `server/` (TypeScript), cut app over
+
+### Phase 3 — Companion + avatar
+- [ ] Onboarding step 1 (`Main` mock): species, color, name (default `BMO`)
+- [ ] Placeholder SVG art system (port `Companion.dc.html`), layered items + backgrounds
+- [ ] Profile + friends see companion; item "how earned" sheet
+
+### Phase 4 — Taste
+- [ ] `taste_versions`, `taste_signals`; view / edit / export / delete (`Taste`, `TasteConnect` mocks)
+- [ ] Letterboxd RSS + CSV import; Pinterest OAuth + polling; iOS share extension
+- [ ] Biweekly staggered rewrite job; suggestion explanations cite a taste line
+- [ ] Last.fm stub behind flag (off)
+
+### Phase 5 — Calendar
+- [ ] Google Calendar OAuth (events + free/busy), `events.watch` + channel renewal
+- [ ] Apple Calendar via EventKit, dedicated "Disco" calendar, "Proposed: " prefix
+- [ ] Free/busy sync; tentative holds; approval UI (`Chat`, `Calendar`, `HoldDetail` mocks)
+- [ ] Suggested invitees; companion-to-companion invite workflow (Inngest); SMS/web RSVP
+- [ ] Expiry, overlap avoidance + conflict flags, cancellation → alternative
+
+### Phase 6 — Habits + rewards
+- [ ] Habits, one-tap check-ins, auto check-ins from completed plans (`You`, `CheckIn` mocks)
+- [ ] Weekly / monthly segmented bars, per-habit streaks + freezes
+- [ ] `coin_ledger` (append-only, server-only writes); fixed shop carousel (`Shop` mock)
+- [ ] Reward picker (`Reward` mock); data-driven starter achievements incl. paired rewards
+
+### Phase 7 — Notifications + safety
+- [ ] Expo push; daily digest; quiet hours; opt-in reminders; ignore back-off; 2/day cap
+- [ ] Name filters; invite rate limits; companion output safety check
+
+### Phase 8 — Polish + verification
+- [ ] Side-by-side check of every mocked screen
+- [ ] Seed script (demo users, friends, habits, plans)
+- [ ] End-to-end core loop walkthrough
+- [ ] README with setup + env vars; `docs/STATUS.md`
