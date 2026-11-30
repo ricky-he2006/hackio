@@ -24,6 +24,20 @@ In the demo toolbar, enter the password once and choose **Log in all four**. Eac
 
 Data persists in `data/disco.sqlite` between restarts. The database and `.env` are ignored by Git. Share source and `data/seed.json`; each teammate gets an independent database on first run. To start a separate rehearsal without changing your main database, set `DB_PATH=data/rehearsal.sqlite` before launching.
 
+## iOS app (in progress)
+
+`apps/mobile` is the Expo (React Native) port, built toward the v1 plan in [docs/PLAN.md](docs/PLAN.md). Phase 1 talks to this same server.
+
+```sh
+ALLOWED_ORIGINS=http://localhost:8081 npm start     # API, plus the web preview origin
+cd apps/mobile && npm install
+npx expo run:ios                                     # dev build; needs Xcode
+npx expo start --web                                 # or preview in a browser at 390px width
+npm run check                                        # tsc + lint + jest
+```
+
+Set `EXPO_PUBLIC_API_URL` to reach the server from a physical phone (e.g. your Mac's LAN IP). Status and known gaps: [docs/STATUS.md](docs/STATUS.md).
+
 ## Connect real models and web lookup
 
 Copy `.env.example` to `.env` and set the provider and keys locally. Never commit keys.

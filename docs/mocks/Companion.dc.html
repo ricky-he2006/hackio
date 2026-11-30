@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Companion</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0}
+</style>
+</helmet>
+<div style="display: inline-flex; align-items: center; justify-content: center; width: {{size}}px; height: {{size}}px">
+<svg viewBox="0 0 120 120" width="{{size}}" height="{{size}}" role="img" aria-label="{{label}}">
+<g display="{{bear}}"><circle cx="32" cy="38" r="13" fill="{{color}}" stroke="#1D1A2F" stroke-width="3"></circle><circle cx="88" cy="38" r="13" fill="{{color}}" stroke="#1D1A2F" stroke-width="3"></circle><circle cx="32" cy="38" r="5" fill="#1D1A2F" opacity=".25"></circle><circle cx="88" cy="38" r="5" fill="#1D1A2F" opacity=".25"></circle></g>
+<g display="{{bunny}}"><ellipse cx="44" cy="26" rx="9" ry="22" fill="{{color}}" stroke="#1D1A2F" stroke-width="3"></ellipse><ellipse cx="76" cy="26" rx="9" ry="22" fill="{{color}}" stroke="#1D1A2F" stroke-width="3"></ellipse><ellipse cx="44" cy="28" rx="3.5" ry="13" fill="#F6A8CC"></ellipse><ellipse cx="76" cy="28" rx="3.5" ry="13" fill="#F6A8CC"></ellipse></g>
+<g display="{{frog}}"><circle cx="40" cy="40" r="14" fill="{{color}}" stroke="#1D1A2F" stroke-width="3"></circle><circle cx="80" cy="40" r="14" fill="{{color}}" stroke="#1D1A2F" stroke-width="3"></circle><circle cx="40" cy="40" r="7" fill="#FFFFFF" stroke="#1D1A2F" stroke-width="2"></circle><circle cx="80" cy="40" r="7" fill="#FFFFFF" stroke="#1D1A2F" stroke-width="2"></circle><circle cx="41" cy="41" r="3.5" fill="#1D1A2F"></circle><circle cx="81" cy="41" r="3.5" fill="#1D1A2F"></circle></g>
+<g display="{{sprout}}"><path d="M60 34 L60 14" stroke="#1D1A2F" stroke-width="3" fill="none"></path><path d="M60 18 Q70 6 80 12 Q72 22 60 18 Z" fill="#79D18A" stroke="#1D1A2F" stroke-width="2.5"></path></g>
+<g display="{{duck}}"><path d="M52 34 Q56 18 62 30 Q66 20 70 34" fill="none" stroke="#1D1A2F" stroke-width="3"></path></g>
+<g display="{{pup}}"><ellipse cx="24" cy="64" rx="10" ry="20" fill="{{color}}" stroke="#1D1A2F" stroke-width="3" transform="rotate(18 24 64)"></ellipse><ellipse cx="96" cy="64" rx="10" ry="20" fill="{{color}}" stroke="#1D1A2F" stroke-width="3" transform="rotate(-18 96 64)"></ellipse></g>
+<ellipse cx="60" cy="70" rx="40" ry="36" fill="{{color}}" stroke="#1D1A2F" stroke-width="3"></ellipse>
+<ellipse cx="60" cy="86" rx="22" ry="13" fill="#FFFFFF" opacity=".45"></ellipse>
+<circle cx="38" cy="78" r="5" fill="#F6A8CC" opacity=".8"></circle>
+<circle cx="82" cy="78" r="5" fill="#F6A8CC" opacity=".8"></circle>
+<g display="{{faceEyes}}"><circle cx="47" cy="66" r="4.5" fill="#1D1A2F"></circle><circle cx="73" cy="66" r="4.5" fill="#1D1A2F"></circle><circle cx="48.5" cy="64.5" r="1.5" fill="#FFFFFF"></circle><circle cx="74.5" cy="64.5" r="1.5" fill="#FFFFFF"></circle></g>
+<path d="M54 77 Q60 83 66 77" fill="none" stroke="#1D1A2F" stroke-width="3" stroke-linecap="round" display="{{smile}}"></path>
+<g display="{{duck}}"><ellipse cx="60" cy="79" rx="11" ry="6" fill="#FFB86B" stroke="#1D1A2F" stroke-width="2.5"></ellipse></g>
+<g display="{{beanie}}"><path d="M22 56 Q22 26 60 26 Q98 26 98 56 Z" fill="{{accent}}" stroke="#1D1A2F" stroke-width="3"></path><rect x="20" y="50" width="80" height="11" rx="5" fill="{{accent}}" stroke="#1D1A2F" stroke-width="3"></rect><circle cx="60" cy="22" r="7" fill="#FFFDF7" stroke="#1D1A2F" stroke-width="3"></circle></g>
+<g display="{{headphones}}"><path d="M20 70 Q20 26 60 26 Q100 26 100 70" fill="none" stroke="#1D1A2F" stroke-width="6"></path><rect x="12" y="60" width="16" height="24" rx="6" fill="{{accent}}" stroke="#1D1A2F" stroke-width="3"></rect><rect x="92" y="60" width="16" height="24" rx="6" fill="{{accent}}" stroke="#1D1A2F" stroke-width="3"></rect></g>
+<g display="{{shades}}"><rect x="34" y="58" width="22" height="13" rx="5" fill="#1D1A2F"></rect><rect x="64" y="58" width="22" height="13" rx="5" fill="#1D1A2F"></rect><path d="M56 63 L64 63" stroke="#1D1A2F" stroke-width="3"></path></g>
+<g display="{{cap}}"><path d="M24 52 Q24 28 60 28 Q96 28 96 52 Z" fill="{{accent}}" stroke="#1D1A2F" stroke-width="3"></path><path d="M60 52 L108 52 Q108 60 98 60 L60 60 Z" fill="{{accent}}" stroke="#1D1A2F" stroke-width="3"></path></g>
+</svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"species":{"editor":"enum","options":["blob","bear","bunny","frog","duck","pup"],"default":"blob"},"color":{"editor":"color","default":"#B79CFF"},"accent":{"editor":"color","default":"#FF6F59"},"accessory":{"editor":"enum","options":["none","beanie","headphones","shades","cap"],"default":"none"},"size":{"editor":"int","default":160,"min":24,"max":400},"$preview":{"width":160,"height":160}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.props.species ?? 'blob';
+const a = this.props.accessory ?? 'none';
+const on = (b) => (b ? 'inline' : 'none');
+return {
+size: this.props.size ?? 160,
+color: this.props.color ?? '#B79CFF',
+accent: this.props.accent ?? '#FF6F59',
+label: 'Companion: ' + s,
+bear: on(s === 'bear'), bunny: on(s === 'bunny'), frog: on(s === 'frog'),
+sprout: on(s === 'blob'), duck: on(s === 'duck'), pup: on(s === 'pup'),
+faceEyes: on(s !== 'frog' && a !== 'shades'),
+smile: on(s !== 'duck'),
+beanie: on(a === 'beanie'), headphones: on(a === 'headphones'), shades: on(a === 'shades'), cap: on(a === 'cap')
+};
+}
+}
+</script>
+</body>
+</html>

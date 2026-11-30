@@ -1,0 +1,80 @@
+{
+  "expo": {
+    "name": "Disco",
+    "slug": "disco",
+    "scheme": "disco",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.disco.mobile"
+    },
+    "android": {
+      "package": "app.disco.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Bricolage-600-14.ttf",
+            "./assets/fonts/Bricolage-600-18.ttf",
+            "./assets/fonts/Bricolage-600-22.ttf",
+            "./assets/fonts/Bricolage-600-26.ttf",
+            "./assets/fonts/Bricolage-600-30.ttf",
+            "./assets/fonts/Bricolage-600-34.ttf",
+            "./assets/fonts/Bricolage-600-44.ttf",
+            "./assets/fonts/Bricolage-600-56.ttf",
+            "./assets/fonts/Bricolage-700-14.ttf",
+            "./assets/fonts/Bricolage-700-18.ttf",
+            "./assets/fonts/Bricolage-700-22.ttf",
+            "./assets/fonts/Bricolage-700-26.ttf",
+            "./assets/fonts/Bricolage-700-30.ttf",
+            "./assets/fonts/Bricolage-700-34.ttf",
+            "./assets/fonts/Bricolage-700-44.ttf",
+            "./assets/fonts/Bricolage-700-56.ttf",
+            "./assets/fonts/Bricolage-800-14.ttf",
+            "./assets/fonts/Bricolage-800-18.ttf",
+            "./assets/fonts/Bricolage-800-22.ttf",
+            "./assets/fonts/Bricolage-800-26.ttf",
+            "./assets/fonts/Bricolage-800-30.ttf",
+            "./assets/fonts/Bricolage-800-34.ttf",
+            "./assets/fonts/Bricolage-800-44.ttf",
+            "./assets/fonts/Bricolage-800-56.ttf",
+            "./assets/fonts/Caveat-600.ttf",
+            "./assets/fonts/Caveat-700.ttf",
+            "./assets/fonts/Hanken-400.ttf",
+            "./assets/fonts/Hanken-500.ttf",
+            "./assets/fonts/Hanken-600.ttf",
+            "./assets/fonts/Hanken-700.ttf",
+            "./assets/fonts/Hanken-800.ttf"
+          ]
+        }
+      ],
+      "expo-secure-store",
+      "expo-sharing",
+      "@react-native-community/datetimepicker",
+      "expo-splash-screen"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "apiUrl": "http://127.0.0.1:3000"
+    }
+  }
+}

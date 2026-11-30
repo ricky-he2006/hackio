@@ -66,13 +66,15 @@ The web app uses plain CSS, not Tailwind, so per the brief we **do not** use Nat
 - [x] Write `docs/PLAN.md` and `docs/DECISIONS.md`
 
 ### Phase 1 — Port to Expo / React Native
-- [ ] Toolchain available (Node 22+, Xcode + iOS Simulator, CocoaPods) — **blocked, see STATUS**
-- [ ] Scaffold `apps/mobile` (Expo SDK, TypeScript, Expo Router, dev client)
-- [ ] `src/theme.ts` from `public/styles.css` tokens; fonts via `expo-font`; icons via `react-native-svg`
-- [ ] Shared components (button, card, sticker, pill, tab bar, header, chat bubble, sheet)
-- [ ] Port every existing screen 1:1 against the current Node API (temporary, until Phase 2)
-- [ ] Planning, recommendations, takes work on iOS Simulator
-- [ ] Typecheck, lint, tests pass; commit
+- [x] Node 22 installed (Homebrew)
+- [ ] Xcode + iOS Simulator — **not installed on this Mac; see STATUS.md**
+- [x] Scaffold `apps/mobile` (Expo SDK 58, TypeScript, Expo Router in `src/app`, dev client)
+- [x] `src/theme.ts` from `public/styles.css` tokens; fonts via `expo-font` (static per-weight / per-optical-size TTFs); icons via `react-native-svg`
+- [x] Shared components (`components/ui.tsx`, `chrome.tsx`, `blocks.tsx`, `icons.tsx`)
+- [x] Port every existing screen against the current Node API (temporary, until Phase 2)
+- [x] Planning, recommendations, takes verified end to end in Expo's web preview at 390×844, side by side with the web app
+- [ ] Same verification on the iOS Simulator (needs Xcode)
+- [x] Typecheck, lint, tests pass (server 128/128, mobile 4/4); CI job added
 
 ### Phase 2 — Auth + backend foundation
 - [ ] Supabase project / local stack; migrations for core tables
