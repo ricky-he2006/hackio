@@ -1,5 +1,6 @@
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import type { NativeStackNavigationOptions } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -32,8 +33,30 @@ function Gate() {
   const { ready, token, S } = useStore();
   if (!ready) return <Boot />;
   if (!token || !S) return <LoginScreen />;
-  return <><AppleSync /><Push /><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.white } }} /></>;
+  return (
+    <><AppleSync /><Push />
+      <Stack screenOptions={DETAIL}>
+        {TABS.map(name => <Stack.Screen key={name} name={name} options={TAB} />)}
+        {SHEETS.map(name => <Stack.Screen key={name} name={name} options={SHEET} />)}
+        {REVEALS.map(name => <Stack.Screen key={name} name={name} options={REVEAL} />)}
+      </Stack>
+    </>
+  );
 }
+
+/** Transitions, by kind of screen, instead of the default iOS slide for everything:
+ *  - details (a plan, a place, a friend, a list) rise into place with a fade; swiping from anywhere goes back the same way;
+ *  - tabs cross-fade, since they're siblings rather than a step deeper;
+ *  - sheets (a form or a quick action you finish and leave) slide up and swipe down to close;
+ *  - moments (the reward, onboarding) fade in on their own. */
+const base: NativeStackNavigationOptions = { headerShown: false, contentStyle: { backgroundColor: colors.white } };
+const DETAIL: NativeStackNavigationOptions = { ...base, animation: 'fade_from_bottom', animationDuration: 260, fullScreenGestureEnabled: true, animationMatchesGesture: true };
+const TAB: NativeStackNavigationOptions = { ...base, animation: 'fade', animationDuration: 160, gestureEnabled: false };
+const SHEET: NativeStackNavigationOptions = { ...base, animation: 'slide_from_bottom', animationDuration: 320, gestureDirection: 'vertical', fullScreenGestureEnabled: true, animationMatchesGesture: true };
+const REVEAL: NativeStackNavigationOptions = { ...base, animation: 'fade', animationDuration: 300 };
+const TABS = ['index', 'chat', 'feed', 'adventures', 'you'];
+const SHEETS = ['checkin', 'habit-new', 'additem', 'taste-edit', 'account-delete'];
+const REVEALS = ['reward', 'welcome', 'quickrate'];
 /** `.boot`: the wordmark while the session loads. */
 function Boot() {
   return (
