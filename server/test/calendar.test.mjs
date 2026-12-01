@@ -267,3 +267,16 @@ test('habit time: free 90-minute slots in your usual hours, never over busy time
   assert.ok(Date.parse(habits[0].start) >= Date.parse(habits[1].end) || Date.parse(habits[1].start) >= Date.parse(habits[0].end), 'two habits don’t overlap each other');
   if (p.state === 'awaiting_approval' && p.option.date === sat) assert.ok(habits.some(h => /^after /.test(h.note)), 'one follows the plan');
 });
+
+test('month view: up to six weeks in one call, plans anywhere in it; habit suggestions stay a this-week thing', async () => {
+  const sat = nextSaturday(), t0 = Date.parse(instant(sat, '06:00')) - 2 * DAY;
+  const { engine, calendar } = setup({ now: () => t0 });
+  engine.settings('ricky', { days: ['Saturday', 'Sunday'], start: '12:00', end: '22:00' });
+  calendar.habitsFor = async () => [{ id: 'h1', name: 'Guitar practice', remaining: 1, period: 'week' }];
+  const p = await plan(engine, { friends: ['aditya'], time: '15:00' });
+  const early = new Date(Date.parse(`${sat}T12:00:00Z`) - 26 * DAY).toISOString().slice(0, 10);
+  assert.deepEqual((await calendar.week('ricky', early)).holds, [], 'a single week from then does not reach the plan');
+  const month = await calendar.week('ricky', early, '35');
+  assert.deepEqual(month.holds.map(h => h.planId), [p.id], 'five weeks does, with no habit suggestions');
+  for (const bad of ['0', '43', 'x', '7.5']) assert.deepEqual((await calendar.week('ricky', early, bad)).holds, [], `days=${bad} falls back to a week`);
+});

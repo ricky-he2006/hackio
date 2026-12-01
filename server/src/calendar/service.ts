@@ -225,10 +225,12 @@ export class CalendarService {
 
   // ---------------------------------------------------------------- the owner's week
 
-  /** The owner's own calendar for a week: their events (Google titles shown to them only) and their holds. */
-  async week(userId: string, startDate: unknown) {
+  /** The owner's own calendar for a week (or up to six, for the month view): their events (Google titles shown to them
+   *  only) and their holds. Suggested habit times are a this-week idea, so they come only with a single week. */
+  async week(userId: string, startDate: unknown, dayCount: unknown = 7) {
     const start = typeof startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(startDate) ? startDate : local(new Date(this.now()).toISOString()).date;
-    const from = instant(start, '00:00'), to = new Date(Date.parse(from) + 7 * DAY).toISOString();
+    const n = Number(dayCount), days = Number.isInteger(n) && n >= 1 && n <= 42 ? n : 7;
+    const from = instant(start, '00:00'), to = new Date(Date.parse(from) + days * DAY).toISOString();
     const events = (await this.repo.events(userId, from, to)).map(e => ({ source: e.source, start: e.start, end: e.end, allDay: e.allDay, title: e.title }));
     const manual = (this.engine.user(userId).calendar || []).filter(b => b.date >= start && b.date < to.slice(0, 10)).map(b => ({ source: 'disco' as const, start: instant(b.date, b.start), end: instant(b.date, b.end), allDay: false, title: b.title, id: b.id }));
     const holds = this.engine.d.plans.filter(p => p.participants.includes(userId) && p.state !== 'cancelled' && (p.hostId === userId || p.invitedOnce) && p.option.date >= start && p.option.date < to.slice(0, 10)).map(p => {
@@ -238,7 +240,7 @@ export class CalendarService {
       const kind = ['confirmed', 'booked'].includes(p.state) || (p.hostId !== userId && mine === 'in') ? 'plan' : 'proposed';
       return { planId: p.id, title: p.title, start: s, end: new Date(Date.parse(s) + (p.option.activity ? 2 : 1) * HOUR).toISOString(), kind, state: p.state, isHost: p.hostId === userId, others, myRsvp: mine ?? null };
     });
-    const habits = await this.habitSlots(userId, start, [...events, ...manual], holds);
+    const habits = days <= 7 ? await this.habitSlots(userId, start, [...events, ...manual], holds) : [];
     const review = this.engine.d.plans.filter(p => p.participants.includes(userId) && ((p.hostId === userId && p.state === 'awaiting_approval') || (p.hostId !== userId && p.invitedOnce && this.engine.canRsvp(p) && ['pending', 'reconfirm'].includes(p.rsvps[userId] || '')))).map(p => p.id);
     return { start, events: [...events, ...manual], holds: [...holds, ...habits], review };
   }

@@ -171,7 +171,7 @@ export function createApp({ store, engine = new Engine(store), authenticate, tas
         if (url.pathname === '/api/notify') return json(res, 200, { settings: engine.notifyPrefs(id), recent: notify ? await notify.recent(id) : [] });
         if (url.pathname === '/api/rewards/ledger') { assert(rewards, 'Not found.', 404); return json(res, 200, await rewards.ledger(id)); }
         if (url.pathname === '/api/calendar/status') { assert(calendar, 'Not found.', 404); return json(res, 200, await calendar.status(id)); }
-        if (url.pathname === '/api/calendar/week') { assert(calendar, 'Not found.', 404); return json(res, 200, await calendar.week(id, url.searchParams.get('start'))); }
+        if (url.pathname === '/api/calendar/week') { assert(calendar, 'Not found.', 404); return json(res, 200, await calendar.week(id, url.searchParams.get('start'), url.searchParams.get('days') ?? undefined)); }
         if (url.pathname === '/api/taste') return json(res, 200, await taste!.view(id));
         if (url.pathname === '/api/taste/export') {
           const md = await taste!.exportMarkdown(id);

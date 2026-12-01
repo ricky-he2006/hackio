@@ -1,4 +1,6 @@
 /** Adventures › Calendar (docs/mocks/Calendar.dc.html): a "plans to review" banner, a week strip, and a day timeline.
+ *  A Week/Month switch adds a month grid (not in the mock): marks for plans, invites and busy days, and the month's
+ *  plans listed below; tapping a day opens it in the week view.
  *  Your calendar's events are solid gray, holds are dashed lavender. Apple events show titles from the phone itself;
  *  the server only ever has their times. */
 import { useFocusEffect } from 'expo-router';
@@ -7,7 +9,7 @@ import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Wearing } from './Companion';
 import { DateTimeField, Input, Labeled } from './chrome';
-import { Btn, Card, Pill, Row, T } from './ui';
+import { Btn, Card, Pill, Row, Seg, T } from './ui';
 import { LockIcon } from './icons';
 import { appleDayEvents, appleEnabled, type LocalEvent } from '@/lib/appleCalendar';
 import { planRoute, t12 } from '@/lib/format';
@@ -55,7 +57,14 @@ export default function WeekView() {
   const [local, setLocal] = useState<LocalEvent[]>([]);
   const [adding, setAdding] = useState(false);
   const [busyForm, setBusyForm] = useState({ title: '', start: '18:00', end: '21:00' });
-  const load = useCallback(() => { store.api<Week>(`/calendar/week?start=${weekStart}`).then(setWeek).catch(e => store.showToast(e.message)); }, [weekStart]);
+  const view = store.ui.cal;
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [monthData, setMonthData] = useState<Week | null>(null);
+  const grid = monthGrid(month);
+  const load = useCallback(() => {
+    if (view === 'month') store.api<Week>(`/calendar/week?start=${grid.start}&days=${grid.days}`).then(setMonthData).catch(e => store.showToast(e.message));
+    else store.api<Week>(`/calendar/week?start=${weekStart}`).then(setWeek).catch(e => store.showToast(e.message));
+  }, [view, weekStart, grid.start, grid.days]);
   useFocusEffect(load);
   useEffect(load, [load, S?.revision]);
   useEffect(() => { appleEnabled().then(on => (on ? appleDayEvents(day) : [])).then(setLocal).catch(() => setLocal([])); }, [day, S?.revision]);
@@ -71,7 +80,9 @@ export default function WeekView() {
     ...evs.filter(e => !e.allDay).map(e => ({ kind: 'event' as const, e, top: Math.max(FIRST, hm(e.start)), bottom: Math.min(LAST + 1, dayOf(e.end) > day ? 24 : hm(e.end)) })),
     ...holds.map(h => ({ kind: 'hold' as const, h, top: hm(h.start), bottom: hm(h.end) })),
   ].filter(b => b.bottom > b.top));
-  const review = week?.review || [];
+  const review = (view === 'month' ? monthData : week)?.review || [];
+  const setView = (v: 'week' | 'month') => { if (v === 'month') setMonth(day.slice(0, 7)); store.ui.cal = v; store.bump(); };
+  const openDay = (d: string) => { setDay(d); setWeekStart(monday(d)); store.ui.cal = 'week'; store.bump(); };
   const openFirst = () => { const p = S.plans.find(x => x.id === review[0]); if (p) goPlan(p.id, planRoute(p)); };
   const span = `${new Date(`${weekStart}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })} – ${new Date(`${addDays(weekStart, 6)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
 
@@ -85,11 +96,23 @@ export default function WeekView() {
         </Pressable>
       ) : null}
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous week" onPress={() => { const w = addDays(weekStart, -7); setWeekStart(w); setDay(w); }} hitSlop={10}>{chev('M15 6l-6 6 6 6')}</Pressable>
-        <T style={{ fontSize: 13, color: colors.muted, ...font('body', 600) }}>{span}</T>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next week" onPress={() => { const w = addDays(weekStart, 7); setWeekStart(w); setDay(w); }} hitSlop={10}>{chev('M9 6l6 6-6 6')}</Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        {view === 'month' ? (
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => setMonth(shiftMonth(month, -1))} hitSlop={10}>{chev('M15 6l-6 6 6 6')}</Pressable>
+            <T style={{ fontSize: 13, color: colors.muted, ...font('body', 600) }}>{monthName(month)}</T>
+            <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => setMonth(shiftMonth(month, 1))} hitSlop={10}>{chev('M9 6l6 6-6 6')}</Pressable>
+          </View>
+        ) : (
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Previous week" onPress={() => { const w = addDays(weekStart, -7); setWeekStart(w); setDay(w); }} hitSlop={10}>{chev('M15 6l-6 6 6 6')}</Pressable>
+            <T style={{ fontSize: 13, color: colors.muted, ...font('body', 600) }}>{span}</T>
+            <Pressable accessibilityRole="button" accessibilityLabel="Next week" onPress={() => { const w = addDays(weekStart, 7); setWeekStart(w); setDay(w); }} hitSlop={10}>{chev('M9 6l6 6-6 6')}</Pressable>
+          </View>
+        )}
+        <Seg compact options={[['week', 'Week'], ['month', 'Month']]} value={view} onChange={setView} />
       </View>
+      {view === 'month' ? <MonthGrid month={month} grid={grid} data={monthData} today={today} onDay={openDay} /> : <>
       <View style={{ flexDirection: 'row', gap: 4 }}>
         {days.map(d => {
           const on = d === day, dt = new Date(`${d}T12:00:00Z`);
@@ -165,6 +188,81 @@ export default function WeekView() {
           <T style={type.meta}>Friends’ companions only learn that you’re busy, never what it is.</T>
         </Card>
       ) : <T accessibilityRole="button" onPress={() => setAdding(true)} style={[type.link, { alignSelf: 'flex-start' }]}>Add busy time</T>) : null}
+      </>}
+    </View>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------- month view
+
+const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const shiftMonth = (m: string, n: number) => { const d = new Date(`${m}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
+/** Monday-first weeks covering the whole month: 4 to 6 rows. */
+function monthGrid(m: string) {
+  const first = `${m}-01`, start = monday(first);
+  const dim = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
+  const lead = Math.round((Date.parse(`${first}T12:00:00Z`) - Date.parse(`${start}T12:00:00Z`)) / 86400_000);
+  return { start, days: Math.ceil((lead + dim) / 7) * 7 };
+}
+
+function MonthGrid({ month, grid, data, today, onDay }: { month: string; grid: { start: string; days: number }; data: Week | null; today: string; onDay: (d: string) => void }) {
+  const { S } = useStore();
+  const days = Array.from({ length: grid.days }, (_, i) => addDays(grid.start, i));
+  const holds = (data?.holds || []).filter(h => h.kind !== 'habit');
+  const on = (d: string) => ({ plans: holds.filter(h => dayOf(h.start) === d && h.kind === 'plan').length, proposed: holds.filter(h => dayOf(h.start) === d && h.kind === 'proposed').length, busy: (data?.events || []).filter(e => dayOf(e.start) === d).length });
+  const list = holds.filter(h => dayOf(h.start).slice(0, 7) === month).sort((a, b) => a.start.localeCompare(b.start));
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  return (
+    <View style={{ gap: 14 }}>
+      <View>
+        <View style={{ flexDirection: 'row' }}>
+          {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((w, i) => <T key={i} style={{ flex: 1, textAlign: 'center', fontSize: 12, color: colors.muted, ...font('body', 600) }}>{w}</T>)}
+        </View>
+        {Array.from({ length: grid.days / 7 }, (_, r) => (
+          <View key={r} style={{ flexDirection: 'row', marginTop: 4 }}>
+            {days.slice(r * 7, r * 7 + 7).map(d => {
+              const inMonth = d.slice(0, 7) === month, isToday = d === today, m = on(d), dt = new Date(`${d}T12:00:00Z`);
+              const parts = [m.plans && count(m.plans, 'plan'), m.proposed && count(m.proposed, 'invite or proposal', ), m.busy && 'busy'].filter(Boolean).join(', ');
+              return (
+                <Pressable key={d} accessibilityRole="button" accessibilityLabel={`${dt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}${isToday ? ', today' : ''}${parts ? `: ${parts}` : ''}`} onPress={() => onDay(d)}
+                  style={[{ flex: 1, height: 52, alignItems: 'center', paddingTop: 6, gap: 5, borderRadius: 12 }, isToday && { borderWidth: 2, borderColor: INK, backgroundColor: colors.purple }]}>
+                  <T style={{ fontSize: 15, lineHeight: 18, ...font('body', isToday ? 800 : 700), color: inMonth ? INK : '#B5B1BE' }}>{dt.getUTCDate()}</T>
+                  <View style={{ flexDirection: 'row', gap: 3 }}>
+                    {m.plans ? <View style={{ width: 7, height: 7, borderRadius: 99, backgroundColor: INK }} /> : null}
+                    {m.proposed ? <View style={{ width: 7, height: 7, borderRadius: 99, borderWidth: 1.5, borderColor: INK }} /> : null}
+                    {m.busy ? <View style={{ width: 7, height: 7, borderRadius: 99, backgroundColor: '#B5B1BE' }} /> : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+      <Row gap={14} wrap>
+        {([['Plan', { backgroundColor: INK }], ['Invite or proposal', { borderWidth: 1.5, borderColor: INK }], ['Busy', { backgroundColor: '#B5B1BE' }]] as const).map(([label, dot]) => (
+          <Row key={label} gap={6}><View style={[{ width: 7, height: 7, borderRadius: 99 }, dot]} /><T style={{ fontSize: 12, color: colors.muted }}>{label}</T></Row>
+        ))}
+      </Row>
+
+      <T accessibilityRole="header" style={type.eyebrow}>This month</T>
+      {list.length ? list.map(h => {
+        const dt = new Date(`${dayOf(h.start)}T12:00:00Z`), proposed = h.kind === 'proposed';
+        return (
+          <Pressable key={h.planId} accessibilityRole="button" accessibilityLabel={`${proposed ? (h.isHost ? 'Proposed' : 'Invite') : 'Plan'}: ${h.title}, ${dt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}, ${clock(h.start)}`}
+            onPress={() => { const p = S?.plans.find(x => x.id === h.planId); if (p) goPlan(p.id, planRoute(p)); }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 2, borderStyle: proposed ? 'dashed' : 'solid', borderColor: INK, borderRadius: 14, backgroundColor: proposed ? colors.lav1 : colors.lav2, paddingVertical: 10, paddingHorizontal: 12 }}>
+            <View style={{ width: 40, alignItems: 'center' }}>
+              <T style={{ ...font('body', 800), fontSize: 11, lineHeight: 14, letterSpacing: 0.44, color: '#4A4558' }}>{dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).toUpperCase()}</T>
+              <T style={{ ...font('body', 800), fontSize: 20, lineHeight: 24 }}>{dt.getUTCDate()}</T>
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <T style={{ ...font('body', 800), fontSize: 11, lineHeight: 14, letterSpacing: 0.44, color: '#4A4558' }}>{proposed ? (h.isHost ? 'PROPOSED' : 'INVITE') : 'PLAN'}</T>
+              <T numberOfLines={1} style={{ ...font('body', 700), fontSize: 15, lineHeight: 19 }}>{h.title}</T>
+              <T numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, color: '#4A4558' }}>{range(h.start, h.end)}{h.others.length ? ` · + ${h.others.join(', ')}` : ''}</T>
+            </View>
+          </Pressable>
+        );
+      }) : <T style={type.meta}>{data ? 'Nothing planned this month yet.' : 'Loading…'}</T>}
     </View>
   );
 }

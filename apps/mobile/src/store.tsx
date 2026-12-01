@@ -38,6 +38,7 @@ export interface UI {
   locationStatus: 'fallback' | 'live' | 'denied';
   readNotifications: Set<string>;
   adv: 'list' | 'calendar';
+  cal: 'week' | 'month';
   /** Which tab the current stack started from (rootTab() on the web). */
   rootTab: 'chat' | 'feed' | 'adventures' | 'you';
   calDay?: string;
@@ -46,7 +47,7 @@ export interface UI {
 const freshUI = (): UI => ({
   filter: 'All', ptab: 'habits', pcat: 'Eat & Drink', psort: 'recent', catOpen: false, comments: new Set(), imports: {}, quick: null, nights: {}, logs: {},
   newTag: false, qr: false, skipWelcome: false, open: new Set(), crew: { open: false, friends: new Set(), placeId: null, placeName: null, query: 'restaurants' },
-  location: null, locationStatus: 'fallback', readNotifications: new Set(), adv: 'list', rootTab: 'chat',
+  location: null, locationStatus: 'fallback', readNotifications: new Set(), adv: 'list', cal: 'week', rootTab: 'chat',
 });
 
 interface Snapshot {
