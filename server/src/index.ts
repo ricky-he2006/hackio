@@ -28,6 +28,7 @@ store.listeners.add(() => calendar.onPlansChanged());
 setInterval(() => engine.expireInvites(), 60_000).unref();
 const rewards = new RewardsService(store.sql, engine);
 calendar.habitsFor = id => rewards.remaining(id);
+taste.habitsFor = id => rewards.activity(id);
 rewards.start();
 const notify = new NotifyService(store.sql, engine);
 notify.habitsFor = id => rewards.remaining(id);

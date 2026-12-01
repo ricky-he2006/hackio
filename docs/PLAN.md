@@ -115,7 +115,7 @@ The web app uses plain CSS, not Tailwind, so per the brief we **do not** use Nat
 - [x] Account deletion (typed confirmation; removes Google holds, taste data, photos, the person from everyone's state, then the auth user, cascading through every table)
 
 ### Phase 8 — Polish + verification
-- [ ] Side-by-side check of every mocked screen
-- [ ] Seed script (demo users, friends, habits, plans)
-- [ ] End-to-end core loop walkthrough
-- [ ] README with setup + env vars; `docs/STATUS.md`
+- [x] Side-by-side check of every mocked screen (Main, TasteConnect, Chat, Calendar, HoldDetail, You, CheckIn, Reward, Shop, Taste; Companion is the art component they all use)
+- [x] Seed script (demo users, friends, companions, habits with replayed check-ins, coins through the ledger, rewards, taste files, plans)
+- [x] End-to-end core loop walkthrough (proposal → approve → invite → accept → confirmed; completion covered by Postgres tests)
+- [x] README with setup + env vars; `docs/STATUS.md`

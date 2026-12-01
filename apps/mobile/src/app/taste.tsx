@@ -17,8 +17,8 @@ const sectionBox = (bg: string) => ({ borderWidth: 2, borderColor: colors.ink, b
 const Section = ({ title, bg = colors.paper, children, gap = 6 }: { title: string; bg?: string; children: ReactNode; gap?: number }) => (
   <View accessibilityRole="summary" style={[sectionBox(bg), { gap }]}><T accessibilityRole="header" style={h2}>{title}</T>{children}</View>
 );
-const CHIP: Record<string, string> = { letterboxd: colors.yellow, pinterest: '#FF8A7A', share: colors.lav2, takes: colors.paper };
-const LABEL: Record<string, string> = { letterboxd: 'Letterboxd', pinterest: 'Pinterest', share: 'Shares', takes: 'Your takes' };
+const CHIP: Record<string, string> = { letterboxd: colors.yellow, pinterest: '#FF8A7A', share: colors.lav2, takes: colors.paper, checkins: colors.white };
+const LABEL: Record<string, string> = { letterboxd: 'Letterboxd', pinterest: 'Pinterest', share: 'Shares', takes: 'Your takes', checkins: 'Check-ins' };
 
 export default function TasteScreen() {
   const act = useAction();
@@ -36,7 +36,7 @@ export default function TasteScreen() {
     if (Platform.OS === 'web') { if (globalThis.confirm?.(msg)) run(); return; }
     Alert.alert('Delete taste data?', msg, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: run }]);
   };
-  const learning = [...(view?.sources || []).map(s => s.source).filter(s => s !== 'lastfm'), ...(view?.takes ? ['takes'] : [])];
+  const learning = [...(view?.sources || []).map(s => s.source).filter(s => s !== 'lastfm'), ...(view?.takes ? ['takes'] : []), ...(view?.checkins ? ['checkins'] : [])];
 
   return (
     <Screen bg={colors.white}>

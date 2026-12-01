@@ -253,7 +253,8 @@ export class CalendarService {
     const ctx = this.engine.user(userId).private, today = local(new Date(this.now()).toISOString()).date;
     const taken = [...events.filter(e => !e.allDay), ...holds].map(e => [Date.parse(e.start), Date.parse(e.end)]);
     const out: { planId: string; title: string; start: string; end: string; kind: 'habit'; state: string; isHost: boolean; others: string[]; myRsvp: null; note: string; habitId: string }[] = [];
-    const free = (a: number, b: number) => !taken.some(([x, y]) => a < y && x < b);
+    // Half an hour of breathing room around everything else, so a habit never starts the moment a plan ends.
+    const GAP = 30 * 60_000, free = (a: number, b: number) => !taken.some(([x, y]) => a - GAP < y && x < b + GAP);
     for (const h of habits) {
       for (let i = 0; i < Math.min(h.remaining, 3); i++) {
         let placed = false;

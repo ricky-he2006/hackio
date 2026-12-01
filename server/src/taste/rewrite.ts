@@ -14,6 +14,8 @@ export interface Evidence {
   takes: { category: string; tags: string[]; rating: number; at: string }[];
   interests: string[];
   social: { energy: string; days: string[] };
+  /** Habits and how many check-ins in the last six weeks: what the person actually does, not just says. */
+  habits?: { name: string; sessions: number }[];
 }
 export interface Corrections { pinned: Record<string, string[]>; suppressed: Record<string, string[]> }
 export type Summarize = (system: string, input: unknown, label?: string, schema?: unknown) => Promise<any>;
@@ -34,6 +36,8 @@ export function localSummary(ev: Evidence, prior: TasteDoc, now = Date.now()): T
   const core = new Map<string, number>(), dislikes = new Set<string>(prior.dislikes);
   const add = (line: string, weight: number) => { const k = cleanLine(line, 60); if (k) core.set(k, (core.get(k) || 0) + weight); };
   for (const i of ev.interests) add(titleCase(i), 3);
+  // Habits they keep checking in to are core taste; a habit barely touched isn't (yet).
+  for (const h of ev.habits || []) if (h.sessions >= 3) add(h.name.charAt(0).toUpperCase() + h.name.slice(1), 3 + h.sessions / 4);
   for (const t of ev.takes) {
     const terms = [CATEGORY[t.category.toLowerCase()], ...t.tags.map(x => x.toLowerCase()).filter(x => !GENERIC.has(x) && x.length > 2).map(x => CATEGORY[x] || titleCase(x))].filter(Boolean) as string[];
     const age = Math.max(0, (now - Date.parse(t.at)) / DAY), weight = Math.pow(0.5, age / 60);
@@ -106,7 +110,7 @@ export async function summarize(ev: Evidence, prior: TasteDoc, model: Summarize 
       const input = {
         today: new Date(now).toISOString().slice(0, 10), prior,
         evidence: ev.signals.slice(0, 300).map(s => ({ source: s.source, kind: s.kind, title: s.title, date: s.occurredAt.slice(0, 10), rating: s.detail.rating ?? undefined, board: s.detail.board ?? undefined })),
-        placesRated: ev.takes.slice(0, 80).map(t => ({ category: t.category, tags: t.tags.slice(0, 4), rating: t.rating })), statedInterests: ev.interests, social: ev.social,
+        placesRated: ev.takes.slice(0, 80).map(t => ({ category: t.category, tags: t.tags.slice(0, 4), rating: t.rating })), statedInterests: ev.interests, habits: (ev.habits || []).filter(h => h.sessions > 0), social: ev.social,
       };
       const out = await model(PROMPT, input, 'taste', SCHEMA);
       // Model lines are checked like any companion output; an unsafe line is dropped, never shown.

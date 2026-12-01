@@ -230,3 +230,11 @@ test('HTTP: taste routes are your own only; export is a markdown file; the Pinte
   assert.equal(del.status, 200);
   assert.equal((await (await fetch(base + '/api/taste', { headers: as('ricky') })).json()).doc, null);
 });
+
+test('habits people keep checking in to become core taste; one they barely touch does not', async () => {
+  const { localSummary } = await import('../src/taste/rewrite.ts');
+  const { emptyDoc } = await import('../src/taste/doc.ts');
+  const doc = localSummary({ signals: [], takes: [], interests: [], social: { energy: 'medium', days: [] }, habits: [{ name: 'Bouldering', sessions: 8 }, { name: 'Journaling', sessions: 1 }] }, emptyDoc(), Date.now());
+  assert.ok(doc.core.includes('Bouldering'));
+  assert.ok(!doc.core.includes('Journaling'));
+});

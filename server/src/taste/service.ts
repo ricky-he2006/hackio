@@ -48,17 +48,20 @@ export class TasteService {
       doc: latest ? parse(latest.markdown) : null, version: latest?.version ?? 0, updatedAt: latest?.createdAt ?? null, nextRefreshAt: state?.nextRewriteAt ?? null,
       sources: sources.map(s => ({ source: s.source, status: s.status, username: typeof s.config.username === 'string' ? s.config.username : null, lastPolledAt: s.lastPolledAt, error: s.error })),
       signals: counts, takes: this.engine.d.reviews.filter(r => r.userId === userId).length,
+      checkins: ((await this.habitsFor?.(userId).catch(() => [])) || []).reduce((a, h) => a + h.sessions, 0),
       pinterestConfigured: pinterest.pinterestConfigured(), lastfmEnabled: lastfmEnabled(),
     };
   }
 
-  private evidence(userId: string, signals: Signal[]): Evidence {
+  /** Habits and recent check-in counts (RewardsService sets it). */
+  habitsFor?: (userId: string) => Promise<{ name: string; sessions: number }[]>;
+  private evidence(userId: string, signals: Signal[], habits: { name: string; sessions: number }[] = []): Evidence {
     const u = this.engine.user(userId);
     return {
       signals,
       takes: this.engine.d.reviews.filter(r => r.userId === userId && this.engine.d.places[r.placeId]).map(r => ({ category: this.engine.d.places[r.placeId].category, tags: [...this.engine.d.places[r.placeId].tags, ...r.tags], rating: r.rating, at: r.date })),
       interests: String(u.private.interests || '').split(',').map(s => s.trim()).filter(Boolean),
-      social: { energy: u.private.energy, days: u.private.days },
+      social: { energy: u.private.energy, days: u.private.days }, habits,
     };
   }
 
@@ -69,7 +72,7 @@ export class TasteService {
     const signals = await this.repo.signals(userId, new Date(this.now() - 180 * DAY).toISOString(), 2000);
     const prior = latest ? parse(latest.markdown) : emptyDoc();
     const corrections = { pinned: state?.pinned || {}, suppressed: state?.suppressed || {} };
-    const doc = applyCorrections(await summarize(this.evidence(userId, signals), prior, this.model, this.now()), corrections);
+    const doc = applyCorrections(await summarize(this.evidence(userId, signals, (await this.habitsFor?.(userId).catch(() => [])) || []), prior, this.model, this.now()), corrections);
     await this.repo.addVersion(userId, latest ? reason : 'initial', render(doc));
     await this.repo.saveState(userId, { ...corrections, lastRewriteAt: new Date(this.now()).toISOString(), nextRewriteAt: this.stagger(userId, this.now() + REWRITE_EVERY) });
     this.cache.set(userId, doc);

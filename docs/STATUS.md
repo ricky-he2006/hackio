@@ -1,6 +1,6 @@
 # Disco v1 — Status
 
-_Last updated: Dec 1, 2026 · end of Phase 7_
+_Last updated: Dec 1, 2026 · end of Phase 8_
 
 ## Done
 
@@ -74,6 +74,16 @@ To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root
 - **Account deletion:** type DELETE to confirm. It takes Disco's holds off Google Calendar, deletes taste data and photos, removes the person from everyone's state (plans they hosted end; others go on without them), then deletes the auth user, which cascades through every table. An old session can't bring the account back.
 - **Verified on the iOS Simulator:** Settings saved notification preferences to Postgres. A simulated push (`simctl push`) showed as a banner, and tapping it opened You → Habits. The Delete account screen keeps its button disabled until DELETE is typed. Deletion was tested end to end against local Supabase with a throwaway account: auth user, profile and friend request removed; the old token gets 401. Real push delivery needs a signed build with an Apple team and an EAS project id. Tests: 173 server, 69 RLS, 8 app.
 
+### Phase 8: polish and verification
+- **Seed:** `npm run seed -- --reset` builds the whole demo (README, "Demo data"). Reset now also clears users the Postgres tests write straight into auth (the admin listing doesn't show them), and the seed loads the item catalog before replaying history (without it, full bars had nothing to offer). The 400 hand-inserted coins from Phase 6 are gone; coins now come only from the ledger: welcome coins plus what replayed check-ins earned.
+- **Side by side on the iOS Simulator, against every mock:** Main (onboarding step 1) and TasteConnect as Daniel; You, CheckIn, Reward, Shop, Calendar and Taste as Ricky; HoldDetail and Chat as Aditya. Fixed: the Chat header and composer (decision 41), the missing Check-ins taste source (42), habit suggestions butting against plans (44), and demo companions wearing nothing. Remaining differences are data, not layout (different names, items owned, sections that are empty for that person and so hidden).
+- **Core loop walkthrough:** Aditya's companion proposed Sunday lunch at Sweetwaters with Ricky; Aditya approved and sent it; Ricky's invite push was queued and held for quiet hours (4:50 am, delivered at 8:00); Ricky opened the invite and said he's in; the plan confirmed ("Everyone is in"). What happens after a plan ends (coins, automatic check-ins, rating the night) needs the plan's time to pass, so it was checked by the Postgres rewards tests rather than live.
+- **OrbStack:** after the Mac slept, Docker stopped answering and the API lost its database. `orb stop && orb start`, then restarting the API, fixed it with no data lost. If the app shows errors after sleep, check `curl 127.0.0.1:54321/auth/v1/health` first.
+- **Tests:** 174 server (with Postgres), 69 RLS, 8 app, 128 original web app.
+
+## What still needs real accounts
+Sign in with Apple and Google (Apple team, Google OAuth client), Pinterest (app approval), Google Calendar (OAuth client and a public webhook URL), push delivery to a device (Apple team, EAS project id, signed build), and the share extension on a real phone. Each is built and tested with fakes; none has been run against the real service.
+
 ## Known differences from the web app (Phase 1)
 - **Place map:** the Google Maps embed (an iframe) is replaced by the OpenStreetMap snippet. The "Open in Google Maps" link remains.
 - **Dropdowns and time inputs:** `<select>` uses the iOS action sheet. Date and time fields use the native compact picker. Both look different from browser controls by necessity.
@@ -83,7 +93,7 @@ To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root
 
 ## Not verified yet (Phase 2)
 - **Sign in with Apple and Google** are written but haven't run end to end: they need an Apple Developer team (`APPLE_TEAM_ID`, Services ID, key) and a Google OAuth client. Until then the Apple button is hidden and the Apple entitlement is left out of simulator builds (see `apps/mobile/app.config.ts`). Development builds sign in the four demo accounts by email.
-- **Account deletion** (required by the App Store for apps with sign-in) isn't built yet. Deleting the auth user cascades in the database, but the running API keeps it in memory until restart. Planned for Phase 7.
+- **Account deletion** was built in Phase 7 (Settings → Delete account) and tested end to end against local Supabase.
 - **Single API process:** the server owns writes (DECISIONS #5). Running two copies would make them overwrite each other.
 
 ## Not verified yet (Phase 4)
@@ -95,8 +105,8 @@ To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root
 - **Google Calendar** has only run against a fake Google API. It needs a Google OAuth client (Web) with the redirect URI registered, and for push notifications a public https webhook URL. Google also requires app verification for calendar scopes before the public can connect.
 - **Guest texts** open Messages with the link; sending was not exercised on the simulator (it has no Messages account).
 
-## Stubbed or not started
-Phase 8 (polish) is not started.
+## Stubbed on purpose
+All eight phases are done. Stubbed by design: Last.fm (behind `LASTFM_ENABLED`, off), Shop+ paid items (the tab says they aren't in v1), and real booking (bookings are simulated and labeled so).
 
 ## Manual setup needed (for later phases)
 - Xcode (above), and an Apple Developer account for Sign in with Apple, push, and the share extension.

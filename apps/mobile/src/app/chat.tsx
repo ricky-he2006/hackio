@@ -3,8 +3,7 @@ import { useEffect, useRef, type ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ensureLocation, openCrew, planMatch, proactiveRespond, proactiveStart, sendChat } from '@/actions';
 import { latestByPlan, MatchCard, Message, ProactiveCard } from '@/components/blocks';
-import { Brandbar, Composer, Content, IconCircle, MeButton, Screen, TabBar } from '@/components/chrome';
-import { CommentIcon } from '@/components/icons';
+import { Brandbar, Composer, Content, MeButton, Screen, TabBar } from '@/components/chrome';
 import { LabelPill, T, Thinking } from '@/components/ui';
 import { firstRaw, canPlan } from '@/lib/format';
 import { go } from '@/nav';
@@ -37,7 +36,7 @@ export default function ChatScreen() {
   };
   return (
     <Screen>
-      <Brandbar right={<><IconCircle label="All chats and adventures" onPress={() => go('/chats')}><CommentIcon /></IconCircle><MeButton /></>} />
+      <Brandbar right={<MeButton />} />
       <Content scrollRef={scroll} bottom accessibilityLabel="Conversation">
         {!S.chat.length ? (
           <>
@@ -57,7 +56,7 @@ export default function ChatScreen() {
           <MatchCard key={m.place.id} m={m} onPlan={act(() => planMatch(m.place.id))} onDismiss={act(async () => { await store.api('/matches/dismiss', { placeId: m.place.id }); await store.refresh(); store.showToast('Hidden for two weeks.'); })} />
         ))}
       </Content>
-      <Composer label="Message your agent" value={store.drafts.message || ''} onChangeText={t => { store.drafts.message = t; store.bump(); }} onSend={send} disabled={pending} placeholder={working ? 'Add someone, change the time, anything' : 'Where to? Ask or plan anything'} />
+      <Composer label="Message your agent" value={store.drafts.message || ''} onChangeText={t => { store.drafts.message = t; store.bump(); }} onSend={send} disabled={pending} placeholder={working ? 'Add someone, change the time, anything' : `Ask ${S.me.companion?.name || 'your companion'} or plan anything`} />
       <TabBar active="chat" />
     </Screen>
   );

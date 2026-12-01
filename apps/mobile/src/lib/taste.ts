@@ -13,7 +13,7 @@ export type SourceName = 'letterboxd' | 'pinterest' | 'share' | 'lastfm';
 export interface TasteView {
   doc: TasteDoc | null; version: number; updatedAt: string | null; nextRefreshAt: string | null;
   sources: { source: SourceName; status: 'connected' | 'error'; username: string | null; lastPolledAt: string | null; error: string | null }[];
-  signals: Record<string, number>; takes: number; pinterestConfigured: boolean; lastfmEnabled: boolean;
+  signals: Record<string, number>; takes: number; checkins?: number; pinterestConfigured: boolean; lastfmEnabled: boolean;
 }
 
 export const companionName = () => store.snap.S?.me.companion?.name || 'BMO';

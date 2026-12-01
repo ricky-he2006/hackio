@@ -277,6 +277,12 @@ export class RewardsService {
     });
   }
   /** Habits still short of their target this period (the calendar suggests time for these). */
+  /** Each habit and its check-ins in the last six weeks, for taste (what someone actually does). */
+  async activity(userId: string) {
+    const since = new Date(this.now() - 42 * 86400_000).toISOString().slice(0, 10);
+    const habits = await this.habitsFor(userId), cs = await this.checkinsFor(userId, this.sql, since);
+    return habits.map(h => ({ name: h.name, sessions: cs.filter(c => c.habitId === h.id && c.kind === 'done').length }));
+  }
   async remaining(userId: string) {
     const today = this.today(), habits = await this.habitsFor(userId), cs = await this.checkinsFor(userId);
     return habits.map(h => ({ id: h.id, name: h.name, remaining: Math.max(0, h.target - doneInPeriod(h, cs, today)), period: h.period })).filter(h => h.remaining > 0);

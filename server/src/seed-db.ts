@@ -3,6 +3,9 @@
  *  npm run seed            local stack only, refuses if people already exist
  *  npm run seed -- --reset deletes existing auth users first (local only)
  *
+ *  Ricky, Aditya and Arnav also get companions, habits with three weeks of check-ins, welcome coins, and plans
+ *  (seed-life.ts); Daniel starts fresh to show onboarding.
+ *
  *  The four main demo accounts get email sign-in for development (ricky@demo.disco.invalid and so on) with
  *  DEMO_PASSWORD, or a random password printed once. Fictional people get auth users too (profiles need one) but are
  *  banned, so nobody can sign in as them. */
@@ -10,6 +13,13 @@ import { randomBytes } from 'node:crypto';
 import { MAIN_IDS, loadSeed } from './engine/seed.ts';
 import type { State } from './engine/types.ts';
 import { PgStore } from './store/pg.ts';
+import { Engine } from './engine/engine.ts';
+import { seedLife } from './seed-life.ts';
+import { randomBytes as rb } from 'node:crypto';
+import { tasteKey } from './taste/crypto.ts';
+import { PgTasteRepo } from './taste/repo.ts';
+import { TasteService } from './taste/service.ts';
+import { RewardsService } from './rewards/service.ts';
 
 const args = new Set(process.argv.slice(2));
 const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SECRET_KEY;
@@ -36,6 +46,8 @@ try {
       if (!users.length) break;
       for (const u of users) await admin(`/users/${u.id}`, { method: 'DELETE' });
     }
+    // Users written straight into auth.users (the Postgres tests do this) don't show in the admin listing.
+    await store.sql`delete from auth.users`;
     await store.sql`truncate public.places, public.server_state, public.media cascade`;
   }
 
@@ -55,6 +67,19 @@ try {
   const state = remap(seed, id => ids.get(id) || id);
   await store.replaceAll(state);
   console.log(`Seeded ${Object.keys(state.users).length} people, ${Object.keys(state.places).length} places, ${state.reviews.length} takes.`);
+  // Companions, habits and check-ins, coins, and plans for the demo accounts (no web search: offline facts). Reload
+  // first, so the engine has the item catalog (it lives in the items table, not the seed file).
+  await store.load();
+  const engine = new Engine(store, { delay: 0, search: async () => ({ status: 'unavailable', summary: 'Offline during seeding', sources: [], checkedAt: null }) });
+  const life = await seedLife(store, engine, name => ids.get(name)!);
+  // A first taste file for the same three, written from their takes and habits (no model: the local summary).
+  if (process.env.TASTE_KEY) {
+    const taste = new TasteService(new PgTasteRepo(store.sql, tasteKey()), engine, { model: null, stateSecret: rb(32) });
+    const rewards = new RewardsService(store.sql, engine);
+    taste.habitsFor = id => rewards.activity(id);
+    for (const who of ['ricky', 'aditya', 'arnav']) await taste.ensureStarted(ids.get(who)!);
+  }
+  console.log(`Demo life: ${life.checkins} check-ins; coins ${life.balances.join(', ')}; plans: ${life.plans.join('; ') || 'none'}.`);
   console.log(`Demo sign-in (development only): ${MAIN_IDS.map(id => `${id}@demo.disco.invalid`).join(', ')}`);
   if (!process.env.DEMO_PASSWORD) console.log(`Demo password (shown once; set DEMO_PASSWORD to choose one): ${password}`);
 } finally { await store.close(); }

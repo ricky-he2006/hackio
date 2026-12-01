@@ -260,7 +260,7 @@ test('habit time: free 90-minute slots in your usual hours, never over busy time
   assert.equal(habits.length, 2);
   const busy = [[Date.parse(instant(sat, '12:00')), Date.parse(instant(sat, '14:00'))], ...w.holds.filter(h => h.kind !== 'habit').map(h => [Date.parse(h.start), Date.parse(h.end)])];
   for (const h of habits) {
-    assert.ok(busy.every(([a, b]) => !(Date.parse(h.start) < b && a < Date.parse(h.end))), `${h.title} avoids busy times`);
+    assert.ok(busy.every(([a, b]) => !(Date.parse(h.start) - 30 * 60_000 < b && a < Date.parse(h.end) + 30 * 60_000)), `${h.title} keeps half an hour from busy times`);
     assert.equal(Date.parse(h.end) - Date.parse(h.start), 90 * 60_000);
     assert.ok(['Saturday', 'Sunday'].includes(new Date(h.start).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'America/New_York' })), 'on a usual day');
   }
