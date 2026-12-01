@@ -1,5 +1,5 @@
 /** Domain blocks shared by several screens: place photos, plan cards, chat messages, review cards, the rating slider. */
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Image, Linking, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { absolute } from '@/api/client';
 import type { ChatMessage, FeedReview, Match, Opportunity, Option, Place, Plan, Recommendation, User } from '@/api/types';
@@ -400,6 +400,9 @@ export function SavesCard({ s }: { s: { author: User; at: string; places: Place[
 /** `.slider`: 0–10 in 0.5 steps, a custom track with the thumb on top. */
 export function Slider({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
   const [width, setWidth] = useState(0);
+  // Page x of the touch overlay's left edge, taken at grant. On iOS, `locationX` during a move is relative to
+  // whichever view is under the finger, so moves are measured from `pageX` instead.
+  const origin = useRef(0);
   const set = (x: number) => { const v = Math.max(0, Math.min(10, Math.round((x / Math.max(1, width)) * 20) / 2)); if (v !== value) onChange(v); };
   const c = scoreColor(value);
   return (
@@ -416,7 +419,7 @@ export function Slider({ value, onChange, label }: { value: number; onChange: (v
       <View style={{ position: 'absolute', left: -14, right: -14, top: 8, height: 16, borderWidth: 2, borderColor: colors.ink, borderRadius: 999, backgroundColor: colors.white }} />
       <View style={{ position: 'absolute', top: 10, left: -12, height: 12, borderTopLeftRadius: 999, borderBottomLeftRadius: 999, backgroundColor: c, width: (width * value) / 10 + 12 }} />
       <View style={{ position: 'absolute', top: 2, width: 28, height: 28, marginLeft: -14, borderWidth: 2, borderColor: colors.ink, borderRadius: 999, backgroundColor: c, left: (width * value) / 10, ...shadow(2) }} />
-      <View onStartShouldSetResponder={() => true} onMoveShouldSetResponder={() => true} onResponderTerminationRequest={() => false} onResponderGrant={e => set(e.nativeEvent.locationX - 14)} onResponderMove={e => set(e.nativeEvent.locationX - 14)} style={{ position: 'absolute', left: -14, right: -14, top: 0, bottom: 0 }} />
+      <View onStartShouldSetResponder={() => true} onMoveShouldSetResponder={() => true} onResponderTerminationRequest={() => false} onResponderGrant={e => { origin.current = e.nativeEvent.pageX - e.nativeEvent.locationX; set(e.nativeEvent.locationX - 14); }} onResponderMove={e => set(e.nativeEvent.pageX - origin.current - 14)} style={{ position: 'absolute', left: -14, right: -14, top: 0, bottom: 0 }} />
     </View>
   );
 }

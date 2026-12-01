@@ -65,7 +65,7 @@ export default function AdventureDraftScreen() {
         ) : null}
         <View />
       </Content>
-      <Composer label="Talk about this adventure" value={store.drafts['adventure-message'] || ''} onChangeText={t => { store.drafts['adventure-message'] = t; store.bump(); }} onSend={act(async () => { const t = (store.drafts['adventure-message'] || '').trim(); if (t) await sendDraft(t); })} disabled={c.busy || !c.open} placeholder="Friday, pizza, under $20…" />
+      <Composer last label="Talk about this adventure" value={store.drafts['adventure-message'] || ''} onChangeText={t => { store.drafts['adventure-message'] = t; store.bump(); }} onSend={act(async () => { const t = (store.drafts['adventure-message'] || '').trim(); if (t) await sendDraft(t); })} disabled={c.busy || !c.open} placeholder="Friday, pizza, under $20…" />
     </Screen>
   );
 }

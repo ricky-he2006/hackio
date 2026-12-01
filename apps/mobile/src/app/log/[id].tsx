@@ -1,5 +1,5 @@
 /** Screen 9 · Log it (rate and review a place). */
-import { useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, View } from 'react-native';
 import { absolute } from '@/api/client';
@@ -57,6 +57,8 @@ export default function LogScreen() {
   };
   return (
     <Screen>
+      {/* The rating slider drags sideways; iOS 26's full-screen back swipe would steal rightward drags. Edge swipe still works. */}
+      <Stack.Screen options={{ fullScreenGestureEnabled: false }} />
       {header}
       <Content gap={22}>
         <Card row gap={12} style={{ paddingVertical: 10, paddingHorizontal: 12 }}>

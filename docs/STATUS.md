@@ -1,6 +1,6 @@
 # Disco v1 — Status
 
-_Last updated: Nov 30, 2026 · end of Phase 1_
+_Last updated: Nov 30, 2026 · end of Phase 1 (iOS verified)_
 
 ## Done
 
@@ -17,13 +17,14 @@ _Last updated: Nov 30, 2026 · end of Phase 1_
 - **Server:** opt-in `ALLOWED_ORIGINS` so the web preview can call the API in development; off by default, with tests (`tests/dev-origins.test.mjs`).
 - **Checks:** server `npm test` 128/128; mobile `npm run check` (tsc + expo lint + jest) clean; CI runs both.
 
-## Not verified yet
-- **No iOS Simulator run.** Xcode isn't installed on this Mac (only Command Line Tools), so the dev build hasn't been compiled or run on iOS. Everything above was verified in the web preview. To run on iOS:
-  1. Install Xcode from the App Store, then run `sudo xcode-select -s /Applications/Xcode.app` and `xcodebuild -runFirstLaunch`.
-  2. Start the API: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root).
-  3. Build and run the app: `cd apps/mobile && npx expo run:ios`.
+## iOS Simulator check
+Dev build compiled and run on the iPhone 18 Pro simulator (Xcode 27.2, iOS 27.2), driven with `idb`. Checked: login, chat (send + recommendation cards), plan thread, approve sheet, send invites, plan details, feed, adventures list + calendar, profile, settings, notifications, place page, log it (rating slider). Fixes that only showed up on iOS:
+- **Compact segmented control** (profile Recent/Rating) collapsed to its padding: on native, `flex: 1` overrides `flexGrow`/`flexBasis`, so compact buttons now use their own style.
+- **Link arrows** (`↗`) rendered as emoji tiles; they now carry the text-presentation selector (U+FE0E).
+- **Keyboard:** the tab bar rode up above the keyboard. It now hides while the keyboard is up, and bottom bars drop their home-indicator padding then. The composer on thread and draft screens (no tab bar) now clears the home indicator.
+- **Rating slider:** drags measured from `pageX` (iOS reports `locationX` relative to whichever view is under the finger), and the iOS 26 full-screen back swipe is turned off on the two slider screens so rightward drags aren't stolen. Edge swipe-back still works there.
 
-  Alternatively, build in the cloud with `npx eas-cli build --profile development` (needs an Expo account).
+To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root), then `cd apps/mobile && npm run ios`.
 
 ## Known differences from the web app (Phase 1)
 - **Place map:** the Google Maps embed (an iframe) is replaced by the OpenStreetMap snippet. The "Open in Google Maps" link remains.

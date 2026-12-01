@@ -1,6 +1,6 @@
 /** Screen chrome: shells, headers, tab bar, footers, composers and form fields (`.brandbar`, `.titlebar`, `.tabbar`, ...). */
-import { useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { ActionSheetIOS, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { useEffect, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { ActionSheetIOS, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { colors, font, layout, radii, shadow, type } from '@/theme';
@@ -14,6 +14,20 @@ export const discoBall = require('../../assets/disco-ball.png');
 export const Ball = ({ size = 26 }: { size?: number }) => <Image source={discoBall} style={{ width: size, height: size }} accessibilityElementsHidden />;
 
 /* ---------------- Shell ---------------- */
+/** True while the software keyboard is up. iOS fires the `will` events, so bars move with the keyboard animation. */
+export function useKeyboardShown() {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const subs = [
+      Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setShown(true)),
+      Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setShown(false)),
+    ];
+    return () => subs.forEach(x => x.remove());
+  }, []);
+  return shown;
+}
+
 export function Screen({ children, bg = colors.white, style, edges = ['top'] }: { children: ReactNode; bg?: string; style?: StyleProp<ViewStyle>; edges?: ('top' | 'bottom')[] }) {
   const insets = useSafeAreaInsets();
   return (
@@ -117,7 +131,10 @@ export type TabName = 'chat' | 'feed' | 'adventures' | 'you';
 export function TabBar({ active }: { active: TabName }) {
   const { S } = useStore();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardShown();
   const needsMe = !!S?.plans.some(p => status(p).key === 'ok');
+  // Like a native tab bar, stay behind the keyboard so the composer sits directly on it.
+  if (keyboard) return null;
   const tabs: [TabName, string][] = [['chat', 'Chat'], ['feed', 'Feed'], ['adventures', 'Adventures'], ['you', 'You']];
   return (
     <View accessibilityRole="tabbar" style={[styles.tabbar, { height: layout.tabbar + insets.bottom, paddingBottom: insets.bottom }]}>
@@ -137,8 +154,9 @@ export function TabBar({ active }: { active: TabName }) {
 /* ---------------- Footer ---------------- */
 export function Footbar({ children, col, tight, trio, style }: { children: ReactNode; col?: boolean; tight?: boolean; trio?: boolean; style?: StyleProp<ViewStyle> }) {
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardShown();
   return (
-    <View style={[styles.footbar, col && { flexDirection: 'column', gap: 8 }, tight && { paddingTop: 12, paddingBottom: 12 }, trio && { gap: 8 }, { paddingBottom: (tight ? 12 : 20) + insets.bottom }, style]}>
+    <View style={[styles.footbar, col && { flexDirection: 'column', gap: 8 }, tight && { paddingTop: 12, paddingBottom: 12 }, trio && { gap: 8 }, { paddingBottom: (tight ? 12 : 20) + (keyboard ? 0 : insets.bottom) }, style]}>
       {children}
     </View>
   );
@@ -156,9 +174,12 @@ export function SendButton({ onPress, disabled, size = 48, label = 'Send' }: { o
   );
 }
 /** `.composer`: the chat input row above the tab bar. */
-export function Composer({ value, onChangeText, onSend, placeholder, disabled, label, maxLength = 2000 }: { value: string; onChangeText: (t: string) => void; onSend: () => void; placeholder: string; disabled?: boolean; label: string; maxLength?: number }) {
+/** `last`: the composer is the bottom-most bar (no tab bar under it), so it clears the home indicator itself. */
+export function Composer({ value, onChangeText, onSend, placeholder, disabled, label, maxLength = 2000, last }: { value: string; onChangeText: (t: string) => void; onSend: () => void; placeholder: string; disabled?: boolean; label: string; maxLength?: number; last?: boolean }) {
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardShown();
   return (
-    <View style={styles.composer}>
+    <View style={[styles.composer, last && !keyboard && { paddingBottom: 10 + insets.bottom }]}>
       <Field accessibilityLabel={label} value={value} onChangeText={onChangeText} placeholder={placeholder} maxLength={maxLength} autoCorrect autoComplete="off" returnKeyType="send" onSubmitEditing={onSend} />
       <SendButton onPress={onSend} disabled={disabled} />
     </View>

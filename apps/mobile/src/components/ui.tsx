@@ -280,7 +280,7 @@ export function Seg<V extends string>({ options, value, onChange, style, compact
       {options.map(([v, label]) => {
         const on = v === value;
         return (
-          <Pressable key={v} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(v)} style={[base.segBtn, compact && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingHorizontal: 9 }, on && { backgroundColor: colors.ink }]}>
+          <Pressable key={v} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(v)} style={[compact ? base.segBtnCompact : base.segBtn, on && { backgroundColor: colors.ink }]}>
             <T style={[{ ...font('body', on ? 700 : 600), fontSize: compact ? 13 : 15 }, on && { color: colors.paper }]}>{label}</T>
           </Pressable>
         );
@@ -318,4 +318,6 @@ export const base = StyleSheet.create({
   issue: { backgroundColor: colors.coralTint, borderWidth: 2, borderColor: colors.ink, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
   seg: { flexShrink: 0, padding: 3, borderWidth: 2, borderColor: colors.ink, borderRadius: radii.pill, backgroundColor: colors.paper, flexDirection: 'row' },
   segBtn: { flex: 1, height: 38, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
+  // No `flex` here: on native, `flex: 1` overrides flexGrow/flexBasis and collapses the buttons.
+  segBtnCompact: { height: 38, paddingHorizontal: 9, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
 });

@@ -67,13 +67,13 @@ The web app uses plain CSS, not Tailwind, so per the brief we **do not** use Nat
 
 ### Phase 1 — Port to Expo / React Native
 - [x] Node 22 installed (Homebrew)
-- [ ] Xcode + iOS Simulator — **not installed on this Mac; see STATUS.md**
+- [x] Xcode 27.2 + iOS 27.2 Simulator
 - [x] Scaffold `apps/mobile` (Expo SDK 58, TypeScript, Expo Router in `src/app`, dev client)
 - [x] `src/theme.ts` from `public/styles.css` tokens; fonts via `expo-font` (static per-weight / per-optical-size TTFs); icons via `react-native-svg`
 - [x] Shared components (`components/ui.tsx`, `chrome.tsx`, `blocks.tsx`, `icons.tsx`)
 - [x] Port every existing screen against the current Node API (temporary, until Phase 2)
 - [x] Planning, recommendations, takes verified end to end in Expo's web preview at 390×844, side by side with the web app
-- [ ] Same verification on the iOS Simulator (needs Xcode)
+- [x] Same verification on the iOS Simulator (iPhone 18 Pro dev build), with iOS-only fixes
 - [x] Typecheck, lint, tests pass (server 128/128, mobile 4/4); CI job added
 
 ### Phase 2 — Auth + backend foundation

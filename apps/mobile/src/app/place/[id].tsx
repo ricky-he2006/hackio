@@ -82,8 +82,8 @@ export default function PlaceScreen() {
               </T>
               <Row wrap gap={8}>
                 <Pill onPress={() => go(`/facts?placeId=${encodeURIComponent(p.id)}`)}>Check current details</Pill>
-                {p.mapsLink ? <Pill onPress={() => Linking.openURL(p.mapsLink!)}>Open in Google Maps ↗</Pill> : null}
-                {p.source && /^https?:/i.test(p.source) ? <Pill onPress={() => Linking.openURL(p.source!)}>Source ↗</Pill> : null}
+                {p.mapsLink ? <Pill onPress={() => Linking.openURL(p.mapsLink!)}>Open in Google Maps ↗︎</Pill> : null}
+                {p.source && /^https?:/i.test(p.source) ? <Pill onPress={() => Linking.openURL(p.source!)}>Source ↗︎</Pill> : null}
               </Row>
             </Col>
           </Content>

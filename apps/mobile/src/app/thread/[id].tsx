@@ -48,7 +48,7 @@ export default function ThreadScreen() {
         ) : null}
         {pending ? <Thinking text="Your agent is on it…" /> : null}
       </Content>
-      <Composer label="Message your agent about this adventure" value={store.drafts.message || ''} onChangeText={v => { store.drafts.message = v; store.bump(); }} onSend={send} disabled={pending} placeholder="Change the time, add someone, anything" />
+      <Composer last label="Message your agent about this adventure" value={store.drafts.message || ''} onChangeText={v => { store.drafts.message = v; store.bump(); }} onSend={send} disabled={pending} placeholder="Change the time, add someone, anything" />
     </Screen>
   );
 }

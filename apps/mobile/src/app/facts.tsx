@@ -36,9 +36,9 @@ export default function FactsScreen() {
           {hours.length ? <Col gap={6}><T style={type.eyebrow}>Opening hours</T><Col gap={4}>{hours.map(h => <T key={h} style={type.body14}>{h}</T>)}</Col></Col> : null}
           {f.price != null ? <Col gap={6}><T style={type.eyebrow}>Price</T><T style={type.body14}>${f.price}{f.priceHigh != null ? `–${f.priceHigh}` : '+'} per person</T></Col> : null}
           <Row wrap gap={8}>
-            {f.website ? <Pill onPress={() => open(f.website)}>Website ↗</Pill> : null}
+            {f.website ? <Pill onPress={() => open(f.website)}>Website ↗︎</Pill> : null}
             {phone ? <Pill onPress={() => Linking.openURL(`tel:${phone}`)}>{`Call ${f.phone}`}</Pill> : null}
-            {(f.sources || []).map(s => <Pill key={s.url} onPress={() => open(s.url)}>{`${s.title} ↗`}</Pill>)}
+            {(f.sources || []).map(s => <Pill key={s.url} onPress={() => open(s.url)}>{`${s.title} ↗︎`}</Pill>)}
           </Row>
           <T style={type.meta12}>Details from Google Maps · checked {new Date(f.checkedAt!).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Hours can change; confirm with the venue for holidays.</T>
         </Content>
@@ -54,7 +54,7 @@ export default function FactsScreen() {
             <Sticker isStatic text={f.status === 'sourced' ? 'Sources found' : 'Not verified'} tone={f.status === 'sourced' ? 'green' : 'yellow'} />
             <T style={type.body15}>{f.summary || 'No live details yet.'}</T>
             {f.checkedAt ? <T style={type.meta}>Checked {new Date(f.checkedAt).toLocaleTimeString()}</T> : null}
-            <View style={{ gap: 8 }}>{(f.sources || []).map(s => <T key={s.url} accessibilityRole="link" style={type.link} onPress={() => open(s.url)}>{s.title} ↗</T>)}</View>
+            <View style={{ gap: 8 }}>{(f.sources || []).map(s => <T key={s.url} accessibilityRole="link" style={type.link} onPress={() => open(s.url)}>{s.title} ↗︎</T>)}</View>
           </>
         )}
       </Content>

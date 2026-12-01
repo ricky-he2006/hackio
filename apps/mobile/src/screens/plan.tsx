@@ -1,5 +1,5 @@
 /** Plan screens 3–6, 12, 18 and "Change something", ported from public/app.js. */
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
@@ -373,6 +373,8 @@ export function RateScreen({ p }: { p: Plan }) {
   const saves = p.stopSaves[list[0].place.id] || 0;
   return (
     <Screen>
+      {/* The rating slider drags sideways; iOS 26's full-screen back swipe would steal rightward drags. Edge swipe still works. */}
+      <Stack.Screen options={{ fullScreenGestureEnabled: false }} />
       <Titlebar title={`How was ${p.title}?`} close size="t30" eyebrow={`${dayAfter} · The morning after`} />
       <Content contentStyle={{ paddingBottom: 0 }}>
         {list.map((s, i) => {
