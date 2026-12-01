@@ -104,10 +104,10 @@ The web app uses plain CSS, not Tailwind, so per the brief we **do not** use Nat
 - [x] Proposal and invitation expiry (person's setting), overlap avoidance (negotiation never proposes a clash) + conflict flags, cancellation/decline → host decides with the existing alternative suggestions
 
 ### Phase 6 — Habits + rewards
-- [ ] Habits, one-tap check-ins, auto check-ins from completed plans (`You`, `CheckIn` mocks)
-- [ ] Weekly / monthly segmented bars, per-habit streaks + freezes
-- [ ] `coin_ledger` (append-only, server-only writes); fixed shop carousel (`Shop` mock)
-- [ ] Reward picker (`Reward` mock); data-driven starter achievements incl. paired rewards
+- [x] Habits (private, or shared with friends), one-tap check-ins and skips, auto check-ins from completed plans with friends; suggested habit time on the calendar (HABIT blocks); `You` and `CheckIn` mocks compared side by side
+- [x] Weekly / monthly segmented bars sized to the person's targets; per-habit streaks with 2 freezes a month
+- [x] `coin_ledger`: append-only (trigger), server-only writes, per-person locked transactions, idempotent award refs; fixed shop carousel (`Shop` mock); purchase and grant in one transaction (double-tap tested)
+- [x] Reward picker (`Reward` mock); 8 data-driven starter achievements, Duo and Plus One paired
 
 ### Phase 7 — Notifications + safety
 - [ ] Expo push; daily digest; quiet hours; opt-in reminders; ignore back-off; 2/day cap

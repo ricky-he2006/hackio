@@ -27,7 +27,7 @@ export interface Companion { name: string; species: Species; color: string; acce
 export interface Item {
   id: string; kind: 'accessory' | 'background'; name: string; tier: 'starter' | 'achievement' | 'shop' | 'paid';
   rarity: 'common' | 'uncommon' | 'rare' | null; price: number | null; howEarned: string;
-  art: { accessory?: string; background?: string }; sort: number; startsAt?: string | null; endsAt?: string | null;
+  art: { accessory?: string; background?: string; accent?: string }; sort: number; startsAt?: string | null; endsAt?: string | null; seasonal?: boolean;
 }
 export interface OwnedItem { itemId: string; source: 'starter' | 'achievement' | 'shop' | 'reward' | 'paid'; detail: string | null; earnedAt: string }
 
@@ -84,7 +84,8 @@ export interface Guest { id: string; name: string; token: string; rsvp: 'pending
 export interface Block { by: string; target: string; at: string }
 export type ReportTarget = 'take' | 'photo' | 'username' | 'companion_name' | 'comment';
 export interface Report { id: string; by: string; targetType: ReportTarget; targetId: string; targetUserId: string | null; reason: string; at: string }
-export interface FriendRequest { id: string; from: string; to: string; createdAt?: string }
+/** via 'invite': sent from the recipient's invite link (the recipient is the inviter). */
+export interface FriendRequest { id: string; from: string; to: string; createdAt?: string; via?: 'invite' }
 export interface Activity { type: 'save'; userId: string; placeId: string; at: string }
 export interface Negotiation { by: string; friend: string; at: string }
 export interface OpportunityParticipant { userId: string; eligibilityStatus: 'eligible' | 'declined'; interestStatus: 'pending' | 'accepted' | 'deferred' | 'declined'; consentTimestamp: string | null }

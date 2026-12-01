@@ -2,7 +2,7 @@
 export interface Companion { name: string; species: string; color: string; accent: string; accessory: string | null; background: string | null }
 export interface Item {
   id: string; kind: 'accessory' | 'background'; name: string; tier: 'starter' | 'achievement' | 'shop' | 'paid';
-  rarity: 'common' | 'uncommon' | 'rare' | null; price: number | null; howEarned: string; art: { accessory?: string; background?: string }; sort: number;
+  rarity: 'common' | 'uncommon' | 'rare' | null; price: number | null; howEarned: string; art: { accessory?: string; background?: string; accent?: string }; sort: number; seasonal?: boolean;
 }
 export interface OwnedItem { itemId: string; source: string; howEarned: string; earnedAt: string }
 export interface User {

@@ -9,7 +9,7 @@ import { absolute } from '@/api/client';
 import type { User } from '@/api/types';
 import { colors, font, radii, scoreColor, shadow, type } from '@/theme';
 import { ArrowIcon, CheckIcon, LockIcon, SpinIcon } from './icons';
-import { CompanionFigure, type Species } from './Companion';
+import { Wearing } from './Companion';
 import { store } from '@/store';
 
 /* ---------------- Text ---------------- */
@@ -198,7 +198,7 @@ export function Silhouette() {
 }
 /** The person's face: their companion when they have one (the avatar is the assistant), else their photo, else a silhouette. */
 export function AvatarFace({ user }: { user?: User | null }) {
-  if (user?.companion) return <CompanionFigure crop species={user.companion.species as Species} color={user.companion.color} accent={user.companion.accent} accessory={store.snap.S?.catalog.find(i => i.id === user.companion?.accessory)?.art.accessory} size="100%" />;
+  if (user?.companion) return <Wearing crop c={user.companion} catalog={store.snap.S?.catalog} size="100%" />;
   return user?.avatar ? <Image source={{ uri: absolute(user.avatar) }} style={{ width: '100%', height: '100%' }} /> : <Silhouette />;
 }
 export function Av({ user, size = 34, bg, dashed, style }: { user?: User | null; size?: number; bg: string; dashed?: boolean; style?: StyleProp<ViewStyle> }) {

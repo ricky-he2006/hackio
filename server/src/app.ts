@@ -4,6 +4,7 @@ import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Authenticate } from './auth.ts';
 import type { TasteService } from './taste/service.ts';
 import type { CalendarService } from './calendar/service.ts';
+import type { RewardsService } from './rewards/service.ts';
 import { Engine, AppError, assert, clean, validDate, validTime } from './engine/engine.ts';
 import { providerStatus } from './engine/providers.ts';
 import type { Plan, Store, StoredImage } from './engine/types.ts';
@@ -72,7 +73,7 @@ function rsvpHtml(v: ReturnType<Engine['guestView']>, token: string) {
 type MediaStore = Store & { loadMedia?: (kind: 'avatar' | 'review_photo', id: string) => Promise<StoredImage | null> };
 const sendImage = (res: ServerResponse, image: StoredImage, cache: string) => { res.writeHead(200, { 'content-type': image.type, 'content-length': image.data.length, 'cache-control': cache }); res.end(image.data); };
 
-export function createApp({ store, engine = new Engine(store), authenticate, taste, calendar }: { store: MediaStore; engine?: Engine; authenticate: Authenticate; taste?: TasteService; calendar?: CalendarService }) {
+export function createApp({ store, engine = new Engine(store), authenticate, taste, calendar, rewards }: { store: MediaStore; engine?: Engine; authenticate: Authenticate; taste?: TasteService; calendar?: CalendarService; rewards?: RewardsService }) {
   const factsLimit = rateLimiter(10, 60_000), mediaLimit = rateLimiter(60, 60_000), avatarLimit = rateLimiter(10, 60_000), socialLimit = rateLimiter(30, 60_000), streams = new Map<string, number>();
   const modelCalls = limiter(20, 60_000), writes = limiter(120, 60_000);
   const rsvpPage = limiter(60, 60_000), guestAdds = limiter(30, 24 * 3600_000);
@@ -163,6 +164,8 @@ export function createApp({ store, engine = new Engine(store), authenticate, tas
         if (url.pathname === '/api/place-media') { assert(mediaLimit(id), 'Too many photo lookups. Try again in a minute.', 429); return json(res, 200, await engine.placeMedia(url.searchParams.get('id') || '')); }
         if (url.pathname === '/api/quickrate') return json(res, 200, engine.quickPicks(id));
         if (url.pathname === '/api/recommend') return json(res, 200, engine.recommend(id, url.searchParams.get('q') || 'restaurants'));
+        if (url.pathname === '/api/rewards') { assert(rewards, 'Not found.', 404); return json(res, 200, await rewards.overview(id)); }
+        if (url.pathname === '/api/rewards/ledger') { assert(rewards, 'Not found.', 404); return json(res, 200, await rewards.ledger(id)); }
         if (url.pathname === '/api/calendar/status') { assert(calendar, 'Not found.', 404); return json(res, 200, await calendar.status(id)); }
         if (url.pathname === '/api/calendar/week') { assert(calendar, 'Not found.', 404); return json(res, 200, await calendar.week(id, url.searchParams.get('start'))); }
         if (url.pathname === '/api/taste') return json(res, 200, await taste!.view(id));
@@ -206,12 +209,17 @@ export function createApp({ store, engine = new Engine(store), authenticate, tas
         case '/api/like': engine.like(id, input.reviewId); break;
         case '/api/comment': result = engine.comment(id, input.reviewId, input.text); break;
         case '/api/matches/dismiss': result = engine.dismissMatch(id, clean(input.placeId, 80)); break;
-        case '/api/friends': result = engine.friendRequest(id, target, input.accept === true, input.decline === true); break;
+        case '/api/friends': result = engine.friendRequest(id, target, input.accept === true, input.decline === true, input.via === 'invite' ? 'invite' : undefined); break;
         case '/api/friends/remove': result = engine.removeFriend(id, target); break;
         case '/api/block': result = engine.block(id, target); break;
         case '/api/unblock': result = engine.unblock(id, target); break;
         case '/api/report': result = engine.report(id, input); break;
         case '/api/companion': result = engine.setCompanion(id, input); break;
+        case '/api/habits': assert(rewards, 'Not found.', 404); result = await rewards.createHabit(id, input); break;
+        case '/api/habits/archive': assert(rewards, 'Not found.', 404); result = await rewards.archiveHabit(id, String(input.habitId || '')); break;
+        case '/api/habits/checkin': assert(rewards, 'Not found.', 404); result = await rewards.checkin(id, String(input.habitId || ''), input.kind); break;
+        case '/api/rewards/claim': assert(rewards, 'Not found.', 404); result = await rewards.claimOffer(id, String(input.offerId || ''), String(input.itemId || '')); break;
+        case '/api/shop/buy': assert(rewards, 'Not found.', 404); result = await rewards.buy(id, String(input.itemId || '')); break;
         case '/api/calendar/google/start': assert(calendar, 'Not found.', 404); result = calendar.googleStart(id); break;
         case '/api/calendar/apple/busy': assert(calendar, 'Not found.', 404); result = await calendar.uploadApple(id, input.events); break;
         case '/api/calendar/disconnect': assert(calendar, 'Not found.', 404); result = await calendar.disconnect(id, input.provider); break;

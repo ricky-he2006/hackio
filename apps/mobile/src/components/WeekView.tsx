@@ -5,19 +5,19 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { CompanionFigure, artFor, type Species } from './Companion';
+import { Wearing } from './Companion';
 import { DateTimeField, Input, Labeled } from './chrome';
 import { Btn, Card, Pill, Row, T } from './ui';
 import { LockIcon } from './icons';
 import { appleDayEvents, appleEnabled, type LocalEvent } from '@/lib/appleCalendar';
 import { planRoute, t12 } from '@/lib/format';
-import { goPlan } from '@/nav';
+import { go, goPlan } from '@/nav';
 import { store, useAction, useStore } from '@/store';
 import { colors, font, type } from '@/theme';
 
 const INK = colors.ink, HOUR_H = 52, FIRST = 8, LAST = 23;
 type Ev = { source: 'google' | 'apple' | 'disco'; start: string; end: string; allDay: boolean; title: string | null; id?: string };
-type Hold = { planId: string; title: string; start: string; end: string; kind: 'proposed' | 'plan'; state: string; isHost: boolean; others: string[]; myRsvp: string | null };
+type Hold = { planId: string; title: string; start: string; end: string; kind: 'proposed' | 'plan' | 'habit'; state: string; isHost: boolean; others: string[]; myRsvp: string | null; note?: string };
 interface Week { start: string; events: Ev[]; holds: Hold[]; review: string[] }
 
 const iso = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
@@ -79,7 +79,7 @@ export default function WeekView() {
     <View style={{ gap: 12 }}>
       {review.length ? (
         <Pressable accessibilityRole="button" onPress={openFirst} style={{ borderWidth: 2, borderColor: INK, borderRadius: 14, backgroundColor: colors.yellow, boxShadow: `4px 4px 0px ${INK}`, paddingVertical: 10, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          {c ? <CompanionFigure species={c.species as Species} color={c.color} accent={c.accent} accessory={artFor(c, S.catalog).accessory} size={40} /> : null}
+          {c ? <Wearing c={c} catalog={S.catalog} size={40} /> : null}
           <T style={{ flex: 1, ...font('body', 700), fontSize: 15 }}>{review.length} plan{review.length === 1 ? '' : 's'} to review</T>
           {chev('M9 6l6 6-6 6')}
         </Pressable>
@@ -93,7 +93,7 @@ export default function WeekView() {
       <View style={{ flexDirection: 'row', gap: 4 }}>
         {days.map(d => {
           const on = d === day, dt = new Date(`${d}T12:00:00Z`);
-          const has = (week?.holds || []).some(h => dayOf(h.start) === d);
+          const has = (week?.holds || []).some(h => h.kind !== 'habit' && dayOf(h.start) === d);
           return (
             <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={dt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })} onPress={() => setDay(d)}
               style={[{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: 6 }, on && { borderWidth: 2, borderColor: INK, borderRadius: 12, backgroundColor: colors.purple }]}>
@@ -126,6 +126,17 @@ export default function WeekView() {
             </View></View>
           );
           const h = b.h, proposed = h.kind === 'proposed';
+          // Suggested habit time: dashed cream, opens the Habits tab to check in.
+          if (h.kind === 'habit') return (
+            <View key={i} style={frame}><View style={inner}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Habit: ${h.title}, ${range(h.start, h.end)}${h.note ? `, ${h.note}` : ''}`} onPress={() => { store.ui.ptab = 'habits'; store.bump(); go('/you'); }}
+                style={{ flex: 1, borderWidth: 2, borderStyle: 'dashed', borderColor: INK, borderRadius: 10, backgroundColor: colors.cream, paddingVertical: 6, paddingHorizontal: 10, gap: 2, overflow: 'hidden' }}>
+                <T style={{ ...font('body', 800), fontSize: 11, lineHeight: 14, letterSpacing: 0.44, color: '#4A4558' }}>HABIT</T>
+                <T numberOfLines={1} style={{ ...font('body', 700), fontSize: 14, lineHeight: 17 }}>{h.title}</T>
+                {height > 56 ? <T numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, color: '#4A4558' }}>{range(h.start, h.end)}{h.note ? ` · ${h.note}` : ''}</T> : null}
+              </Pressable>
+            </View></View>
+          );
           return (
             <View key={i} style={frame}><View style={inner}>
               <Pressable accessibilityRole="button" accessibilityLabel={`${proposed ? 'Proposed' : 'Plan'}: ${h.title}, ${range(h.start, h.end)}`} onPress={() => { const p = S.plans.find(x => x.id === h.planId); if (p) goPlan(p.id, planRoute(p)); }}

@@ -246,3 +246,24 @@ test('the week view: the owner’s events and holds; a review list for what need
   engine.approve('ricky', p.id, p.revision);
   assert.deepEqual((await calendar.week('aditya', sat)).review, [p.id], 'then it waits for their answer');
 });
+
+test('habit time: free 90-minute slots in your usual hours, never over busy times, after a plan when there is one', async () => {
+  const sat = nextSaturday(), t0 = Date.parse(instant(sat, '06:00')) - 2 * DAY;
+  const { engine, calendar } = setup({ now: () => t0 });
+  engine.settings('ricky', { days: ['Saturday', 'Sunday'], start: '12:00', end: '22:00' });
+  calendar.habitsFor = async () => [{ id: 'h1', name: 'Guitar practice', remaining: 1, period: 'week' }, { id: 'h2', name: 'Climbing', remaining: 1, period: 'week' }];
+  await calendar.uploadApple('ricky', [{ id: 'busy', start: instant(sat, '12:00'), end: instant(sat, '14:00') }]);
+  const p = await plan(engine, { friends: ['aditya'], time: '15:00' });
+  const monday = new Date(Date.parse(`${sat}T12:00:00Z`) - 5 * DAY).toISOString().slice(0, 10);
+  const w = await calendar.week('ricky', monday);
+  const habits = w.holds.filter(h => h.kind === 'habit');
+  assert.equal(habits.length, 2);
+  const busy = [[Date.parse(instant(sat, '12:00')), Date.parse(instant(sat, '14:00'))], ...w.holds.filter(h => h.kind !== 'habit').map(h => [Date.parse(h.start), Date.parse(h.end)])];
+  for (const h of habits) {
+    assert.ok(busy.every(([a, b]) => !(Date.parse(h.start) < b && a < Date.parse(h.end))), `${h.title} avoids busy times`);
+    assert.equal(Date.parse(h.end) - Date.parse(h.start), 90 * 60_000);
+    assert.ok(['Saturday', 'Sunday'].includes(new Date(h.start).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'America/New_York' })), 'on a usual day');
+  }
+  assert.ok(Date.parse(habits[0].start) >= Date.parse(habits[1].end) || Date.parse(habits[1].start) >= Date.parse(habits[0].end), 'two habits don’t overlap each other');
+  if (p.state === 'awaiting_approval' && p.option.date === sat) assert.ok(habits.some(h => /^after /.test(h.note)), 'one follows the plan');
+});

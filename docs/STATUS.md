@@ -1,6 +1,6 @@
 # Disco v1 — Status
 
-_Last updated: Dec 1, 2026 · end of Phase 5_
+_Last updated: Dec 1, 2026 · end of Phase 6_
 
 ## Done
 
@@ -58,6 +58,15 @@ To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root
 - **Calendar view:** week strip, day timeline, "N plans to review" banner (Calendar mock), with your events solid and holds dashed; Apple event titles come from the phone.
 - **Verified on the iOS Simulator:** as Arnav, asked for "dinner saturday with ricky and aditya", got the PROPOSED card in the main chat, reviewed and approved on HoldDetail, turned on Apple Calendar (hold written to the simulator's Disco calendar, busy times uploaded), and viewed the week. Ricky's API view shows the incoming hold to review. Tests: 151 server, 55 RLS, 8 app.
 
+### Phase 6: habits and rewards
+- **Habits:** private by default, or shared with friends (who then see the habit and its streak, enforced in RLS). One tap on ✓ checks in, ✗ skips today. Completed plans check everyone in to a matching habit, with +10 coins per friend along. The calendar suggests free 90-minute slots for habits still short of their target (dashed cream HABIT blocks).
+- **Streaks:** per habit only, counting check-ins across unbroken periods (Climbing 2x a week for three weeks = 6), with up to 2 freezes a month covering missed periods. A broken streak never touches the bars.
+- **Bars:** weekly (7 segments) and monthly (30), sized to the person's own targets, filled by every check-in, never reset by missed days. A full bar becomes a pick-one-of-three reward (Reward mock) drawn from what the person's into, and a new bar starts.
+- **Coins:** an append-only ledger (a database trigger forbids edits and deletes, except when a whole account is deleted). Every award has a unique reference, so it happens once; check-ins 10 (half past the target), friends +10 each, completed plan 40 (host +10), first time somewhere 25, takes 5 (at most 5 a day). Spending and the item it buys happen in one locked transaction (tested with simultaneous purchases).
+- **Shop:** the fixed coin shop (Shop mock): a three-card carousel with snapping and page dots, seasonal first, "Earn it, can't buy it" achievement items, and an Achievements tab with progress. Shop+ explains that paid items aren't in v1.
+- **Achievements:** 8 data-driven ones (Regular, Devoted, Well-Rounded, Wanderer, Duo, Crew, Plus One, On a Roll), several unlocking achievement-only items; Duo and Plus One reward both people.
+- **Verified on the iOS Simulator:** added a shared habit through the form, checked in (CheckIn sheet), filled the weekly bar and claimed a reward (Reward screen), and bought an item in the shop with demo coins (ledger shows the spend, item owned). Each compared side by side with its mock. Tests: 164 server, 65 RLS, 8 app.
+
 ## Known differences from the web app (Phase 1)
 - **Place map:** the Google Maps embed (an iframe) is replaced by the OpenStreetMap snippet. The "Open in Google Maps" link remains.
 - **Dropdowns and time inputs:** `<select>` uses the iOS action sheet. Date and time fields use the native compact picker. Both look different from browser controls by necessity.
@@ -80,7 +89,7 @@ To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root
 - **Guest texts** open Messages with the link; sending was not exercised on the simulator (it has no Messages account).
 
 ## Stubbed or not started
-Phases 6–8 (habits/rewards, notifications/safety, polish) are not started. Habit holds (the cream HABIT blocks in the Calendar mock) arrive with habits in Phase 6.
+Phases 7–8 (notifications/safety, polish) are not started.
 
 ## Manual setup needed (for later phases)
 - Xcode (above), and an Apple Developer account for Sign in with Apple, push, and the share extension.

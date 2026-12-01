@@ -3,7 +3,7 @@
 import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { Plan, User } from '@/api/types';
-import { CompanionFigure, artFor, type Species } from './Companion';
+import { Wearing } from './Companion';
 import { T } from './ui';
 import { dparts, t12 } from '@/lib/format';
 import { goPlan } from '@/nav';
@@ -43,7 +43,7 @@ export function CompanionLine({ text }: { text: string }) {
   if (!c) return <T style={{ fontSize: 15, lineHeight: 21 }}>{text}</T>;
   return (
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-      <CompanionFigure species={c.species as Species} color={c.color} accent={c.accent} accessory={artFor(c, S?.catalog).accessory} size={36} />
+      <Wearing c={c} catalog={S?.catalog} size={36} />
       <View style={{ flex: 1, gap: 2 }}>
         <T style={{ ...font('body', 700), fontSize: 12, lineHeight: 16, color: colors.muted }}>{c.name}</T>
         <T style={{ fontSize: 15, lineHeight: 21 }}>{text}</T>

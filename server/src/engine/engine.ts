@@ -173,6 +173,10 @@ export class Engine {
   tasteFor?: (id: string) => TasteDoc | null;
   /** Busy times from this person's connected calendars (CalendarService sets it). Times only; titles never enter. */
   externalBusy?: (id: string) => { date: string; start: string; end: string }[];
+  /** A new take was posted (not an edit). RewardsService awards coins. */
+  onTake?: (userId: string, reviewId: string, placeId: string) => void;
+  /** Two people became friends through one's invite link (Plus One). */
+  onReferral?: (inviterId: string, inviteeId: string) => void;
   constructor(store: Store, { delay = 400, model = modelJson, search = searchPlace, lookup = googlePlace, details = venueDetails }: EngineOptions = {}) { this.store = store; this.delay = delay; this.model = model; this.search = search; this.lookup = lookup; this.details = details; this.photoSecret = randomBytes(32); }
   get d(): State { return this.store.data; }
   user(id: string): User { const u = this.d.users[id]; assert(u, 'User not found.', 404); return u; }
@@ -656,7 +660,9 @@ export class Engine {
     const entry: Review = { id: existing?.id || uid(), userId: id, placeId: input.placeId, rating, quote, tags, synthetic: false, date: new Date().toISOString(), likes: existing?.likes || [], comments: existing?.comments || [], photoVersion: existing?.photoVersion || null };
     if (existing?.planId && existing.placeId === input.placeId) entry.planId = existing.planId;
     if (existing) this.d.reviews.splice(this.d.reviews.indexOf(existing), 1);
-    this.d.reviews.push(entry); this.store.save(); return this.reviewView(entry, id);
+    this.d.reviews.push(entry); this.store.save();
+    if (!existing) this.onTake?.(id, entry.id, entry.placeId);
+    return this.reviewView(entry, id);
   }
   deleteReview(id: string, reviewId: string) {
     const review = this.d.reviews.find(r => r.id === reviewId);
@@ -1099,12 +1105,12 @@ export class Engine {
     if (this.d.requests.some(r => (r.from === viewerId && r.to === inviterId) || (r.from === inviterId && r.to === viewerId))) return { inviter: strangerUser(inviter), status: 'pending' };
     return { inviter: strangerUser(inviter), status: 'available' };
   }
-  friendRequest(id: string, target: string, accept = false, decline = false) {
+  friendRequest(id: string, target: string, accept = false, decline = false, via?: string) {
     assert(this.d.users[target] && target !== id && !this.blocked(id, target), 'Choose a person.');
     if (decline) { this.d.requests = this.d.requests.filter(r => !(r.from === target && r.to === id)); this.store.save(); return { ok: true, message: 'Request declined.' }; }
     const u = this.user(id); assert(!u.friends.includes(target), 'You are already friends.');
-    if (accept) { const request = this.d.requests.find(r => r.from === target && r.to === id); assert(request, 'Request not found.'); u.friends.push(target); this.user(target).friends.push(id); this.d.requests = this.d.requests.filter(r => r !== request); }
-    else if (!this.d.requests.some(r => r.from === id && r.to === target)) this.d.requests.push({ id: uid(), from: id, to: target, createdAt: new Date().toISOString() });
+    if (accept) { const request = this.d.requests.find(r => r.from === target && r.to === id); assert(request, 'Request not found.'); u.friends.push(target); this.user(target).friends.push(id); this.d.requests = this.d.requests.filter(r => r !== request); if (request.via === 'invite') this.onReferral?.(id, target); }
+    else if (!this.d.requests.some(r => r.from === id && r.to === target)) this.d.requests.push({ id: uid(), from: id, to: target, createdAt: new Date().toISOString(), ...(via === 'invite' ? { via: 'invite' as const } : {}) });
     this.store.save(); return { ok: true, message: accept ? 'Friend added.' : this.user(target).fictional ? 'Request recorded. This fictional user has no live login.' : 'Friend request sent.' };
   }
   /** Ends a friendship both ways. Their takes, saves, and profile stop being visible; shared plans are left as they are. */

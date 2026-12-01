@@ -66,7 +66,7 @@ export function toRows(d: State): Map<string, Map<string, Row>> {
   }
   for (const p of Object.values(d.places)) put('places', { id: p.id, name: p.name, category: p.category || '', area: p.area || '', address: p.address || '', tags: p.tags || [],
     source: p.source ?? null, osm_url: p.osmUrl ?? null, hours: p.hours ?? null, price: p.price ?? null, distance: p.distance ?? null, lat: p.lat ?? null, lon: p.lon ?? null, provenance: p.provenance || '' });
-  for (const r of d.requests) put('friend_requests', { id: r.id, from_id: r.from, to_id: r.to, created_at: r.createdAt || d.createdAt || '2026-01-01T00:00:00.000Z' });
+  for (const r of d.requests) put('friend_requests', { id: r.id, from_id: r.from, to_id: r.to, created_at: r.createdAt || d.createdAt || '2026-01-01T00:00:00.000Z', via: r.via ?? null });
   for (const b of d.blocks || []) put('blocks', { blocker_id: b.by, blocked_id: b.target, created_at: b.at });
   for (const r of d.reports || []) put('reports', { id: r.id, reporter_id: r.by, target_type: r.targetType, target_id: r.targetId, target_user_id: r.targetUserId, reason: r.reason, created_at: r.at });
   for (const r of d.reviews) {
@@ -124,10 +124,10 @@ export class PgStore implements Store {
     for (const p of profiles) d.users[p.id] = userFrom(p, ctx.get(p.id));
     for (const f of friendships) d.users[f.user_id]?.friends.push(f.friend_id);
     d.items = Object.fromEntries(items.map(i => [i.id, { id: i.id, kind: i.kind, name: i.name, tier: i.tier, rarity: i.rarity, price: i.price, howEarned: i.how_earned,
-      art: i.art, sort: i.sort, startsAt: iso(i.starts_at) ?? null, endsAt: iso(i.ends_at) ?? null }]));
+      art: i.art, sort: i.sort, startsAt: iso(i.starts_at) ?? null, endsAt: iso(i.ends_at) ?? null, seasonal: !!i.seasonal }]));
     for (const c of companions) if (d.users[c.user_id]) d.users[c.user_id].companion = { name: c.name, species: c.species, color: c.color, accent: c.accent, accessory: c.accessory, background: c.background };
     for (const o of owned) if (d.users[o.user_id]) (d.users[o.user_id].items ||= []).push({ itemId: o.item_id, source: o.source, detail: o.detail, earnedAt: iso(o.earned_at)! });
-    for (const r of requests) d.requests.push({ id: r.id, from: r.from_id, to: r.to_id, createdAt: iso(r.created_at) });
+    for (const r of requests) d.requests.push({ id: r.id, from: r.from_id, to: r.to_id, createdAt: iso(r.created_at), ...(r.via ? { via: r.via } : {}) });
     for (const b of blocks) d.blocks!.push({ by: b.blocker_id, target: b.blocked_id, at: iso(b.created_at)! });
     for (const r of reports) d.reports!.push({ id: r.id, by: r.reporter_id, targetType: r.target_type, targetId: r.target_id, targetUserId: r.target_user_id, reason: r.reason, at: iso(r.created_at)! });
     for (const b of busy) (d.users[b.user_id].calendar ||= []).push({ id: b.id, date: b.date, start: hhmm(b.start_time), end: hhmm(b.end_time), title: b.title });

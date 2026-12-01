@@ -1,5 +1,5 @@
 /** Your profile. Header and tabs follow docs/mocks/You.dc.html; Habits (Phase 6) and Taste (Phase 4) tabs join later,
- *  and coins appear in the header with the shop. Until then the tabs are Been / Want to try / Items / Taste. */
+ *  Tabs: Habits / Been (with Want to try) / Items / Taste. */
 import { Linking, Pressable, View } from 'react-native';
 import { PlaceTag } from '@/components/blocks';
 import { Content, IconCircle, Screen, TabBar, styles as chrome } from '@/components/chrome';
@@ -7,6 +7,10 @@ import { BookmarkIcon, CaretIcon, SettingsIcon } from '@/components/icons';
 import { AvatarFace, Card, EmptyCard, Pill, Row, Score, Seg, T } from '@/components/ui';
 import { CompanionTile, speciesName } from '@/components/Companion';
 import { ItemGrid } from '@/components/items';
+import { Coins, HabitRow, RewardsCard } from '@/components/habits';
+import { checkIn, loadRewards, skip, type Rewards } from '@/lib/rewards';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { colorOf, group, meta, price, reviewDate } from '@/lib/format';
 import { go, goPlace } from '@/nav';
 import { useStore, store } from '@/store';
@@ -17,6 +21,10 @@ const CATS = ['Eat & Drink', 'Places', 'Live Events', 'Music', 'Movies & TV', 'B
 
 export default function ProfileScreen() {
   const { S } = useStore();
+  const [rw, setRw] = useState<Rewards | null>(null);
+  const [busy, setBusy] = useState(false);
+  const reload = useCallback(() => { loadRewards().then(setRw).catch(() => {}); }, []);
+  useFocusEffect(reload);
   if (!S) return null;
   type Item = { p: Place; rating?: number; review?: Review };
   const been: Item[] = S.myReviews.map(review => ({ p: review.place, rating: review.rating, review })).filter(x => x.p);
@@ -41,6 +49,7 @@ export default function ProfileScreen() {
           <T accessibilityRole="header" style={{ ...font('display', 800, 28), fontSize: 28, lineHeight: 30 }}>{S.me.name}</T>
           {S.me.companion ? <T style={{ ...font('body', 600), fontSize: 14, lineHeight: 18 }}>with <T style={font('body', 700)}>{S.me.companion.name}</T> the {speciesName(S.me.companion.species)}</T> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 2 }}>
+            {rw ? <Pressable accessibilityRole="link" accessibilityLabel={`${rw.balance} coins, open shop`} onPress={() => go('/shop')}><Coins n={rw.balance} /></Pressable> : null}
             <T accessibilityRole="link" onPress={() => go('/friends')} style={{ ...font('body', 700), fontSize: 15, lineHeight: 20, textDecorationLine: 'underline' }}>{S.friends.length} friend{S.friends.length === 1 ? '' : 's'}</T>
           </View>
         </View>
@@ -48,8 +57,8 @@ export default function ProfileScreen() {
       </View>
       <View style={{ flex: 1, backgroundColor: colors.white }}>
         <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderWidth: 2, borderColor: colors.ink, borderRadius: 99, padding: 3, gap: 2, marginTop: 14, marginHorizontal: 16 }}>
-          {([['been', 'Been'], ['want', 'Want to try'], ['items', 'Items'], ['taste', 'Taste']] as const).map(([v, label]) => {
-            const on = store.ui.ptab === v;
+          {([['habits', 'Habits'], ['been', 'Been'], ['items', 'Items'], ['taste', 'Taste']] as const).map(([v, label]) => {
+            const on = store.ui.ptab === v || (v === 'been' && store.ui.ptab === 'want');
             return (
               // Taste opens its own screen, as in the You mock.
               <Pressable key={v} accessibilityRole={v === 'taste' ? 'link' : 'tab'} accessibilityState={{ selected: on }} onPress={() => { if (v === 'taste') { go('/taste'); return; } store.ui.ptab = v; store.ui.catOpen = false; store.bump(); }}
@@ -59,7 +68,24 @@ export default function ProfileScreen() {
             );
           })}
         </View>
-        {store.ui.ptab === 'items' ? (
+        {store.ui.ptab === 'habits' ? (
+          <Content gap={12} contentStyle={{ paddingTop: 14 }}>
+            {rw ? (
+              <>
+                <RewardsCard week={rw.bars.week} month={rw.bars.month} ready={rw.offers.length > 0} onPress={rw.offers.length ? () => go(`/reward?offer=${rw.offers[0].id}`) : undefined} />
+                <Row between>
+                  <T style={{ ...font('body', 700), fontSize: 13, letterSpacing: 0.78, textTransform: 'uppercase' }}>Today</T>
+                  <T accessibilityRole="button" onPress={() => go('/habit-new')} style={{ ...font('body', 700), fontSize: 14, textDecorationLine: 'underline' }}>+ New habit</T>
+                </Row>
+                {rw.habits.length ? rw.habits.map(h => (
+                  <HabitRow key={h.id} h={h} busy={busy}
+                    onDone={async () => { setBusy(true); try { await checkIn(h); go('/checkin'); reload(); } catch (e: any) { store.showToast(e.message); } finally { setBusy(false); } }}
+                    onSkip={async () => { setBusy(true); try { await skip(h); reload(); } catch (e: any) { store.showToast(e.message); } finally { setBusy(false); } }} />
+                )) : <EmptyCard title="No habits yet" body="Add something you want to do more: climbing, guitar, seeing live music. Your companion finds time for it." />}
+              </>
+            ) : <T style={type.meta}>Loading…</T>}
+          </Content>
+        ) : store.ui.ptab === 'items' ? (
           <Content contentStyle={{ paddingTop: 16 }}>
             {S.me.companion ? (
               <ItemGrid companion={S.me.companion} catalog={S.catalog} owned={S.me.items} showLocked
@@ -67,6 +93,7 @@ export default function ProfileScreen() {
             ) : <EmptyCard title="No companion yet" body="Create your companion to start collecting items." />}
           </Content>
         ) : (<>
+        <Seg options={[['been', 'Been'], ['want', 'Want to try']]} value={store.ui.ptab === 'want' ? 'want' : 'been'} onChange={v => { store.ui.ptab = v; store.bump(); }} style={{ marginTop: 12, marginHorizontal: 16 }} />
         <Row between gap={12} style={{ position: 'relative', zIndex: 2, flexShrink: 0, paddingTop: 14, paddingRight: 20, paddingLeft: 16 }}>
           {store.ui.ptab === 'been'
             ? <Seg compact options={[['recent', 'Recent'], ['rating', 'Rating']]} value={store.ui.psort} onChange={v => { store.ui.psort = v; store.bump(); }} />

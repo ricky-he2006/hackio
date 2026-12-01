@@ -2,7 +2,7 @@
 -- Run with: supabase test db. Works on an empty or a seeded database: fixtures use their own ids and roll back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(55);
+select plan(65);
 
 -- Four people: Ana and Ben are friends, Cal is Ben's friend but a stranger to Ana, Dee is a stranger to everyone.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -45,6 +45,13 @@ insert into public.taste_sources (user_id, source) values ('00000000-0000-0000-0
 insert into public.taste_state (user_id, next_rewrite_at) values ('00000000-0000-0000-0000-00000000000a', now());
 -- Ben's Google calendar: 16:00–17:00 New York time on Dec 5, title encrypted.
 insert into public.calendar_events (user_id, source, external_id, start_at, end_at, title) values ('00000000-0000-0000-0000-00000000000b', 'google', 'g1', '2026-12-05T21:00:00Z', '2026-12-05T22:00:00Z', 'enc:v1:secret');
+insert into public.habits (id, owner_id, name, target, period, shared) values
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'Private journaling', 3, 'week', false),
+  ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a', 'Climbing', 2, 'week', true);
+insert into public.habit_members (habit_id, user_id) values ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a'), ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000b');
+insert into public.checkins (habit_id, user_id, day, kind) values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', '2026-12-01', 'done'), ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a', '2026-12-01', 'done');
+insert into public.coin_ledger (user_id, delta, reason, ref) values ('00000000-0000-0000-0000-00000000000a', 10, 'test', 't1'), ('00000000-0000-0000-0000-00000000000b', 10, 'test', 't1');
+insert into public.user_achievements (user_id, achievement_id) values ('00000000-0000-0000-0000-00000000000a', 'regular');
 insert into public.calendar_connections (user_id, provider, secret) values ('00000000-0000-0000-0000-00000000000b', 'google', 'enc:v1:tok');
 insert into public.media (kind, id, type, data) values ('avatar', '00000000-0000-0000-0000-00000000000a', 'image/png', '\x89');
 
@@ -102,6 +109,12 @@ select throws_ok($$update public.profiles set name = 'Hacked' where id = '000000
 select throws_ok($$delete from public.friendships$$, '42501', null, 'cannot delete friendships directly');
 select throws_ok($$insert into public.friendships (user_id, friend_id) values ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000d')$$, '42501', null, 'cannot befriend someone directly');
 
+select results_eq('select name from public.habits order by name', $$values ('Climbing'), ('Private journaling')$$, 'habits: your own');
+select results_eq('select count(*)::int from public.coin_ledger', $$values (1)$$, 'coins: only your own ledger');
+select throws_ok($$insert into public.coin_ledger (user_id, delta, reason, ref) values ('00000000-0000-0000-0000-00000000000a', 1000, 'free money', 'x')$$, '42501', null, 'you cannot give yourself coins');
+select throws_ok($$update public.progress_bars set size = 1$$, '42501', null, 'you cannot change your progress');
+select throws_ok($$insert into public.checkins (habit_id, user_id, day, kind) values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', '2026-12-02', 'done')$$, '42501', null, 'check-ins go through the server');
+
 -- ---------------------------------------------------------------- Ben
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 select results_eq('select name from public.profiles order by name', $$values ('Ana'), ('Ben'), ('Cal')$$, 'Ben sees both friends');
@@ -109,6 +122,9 @@ select results_eq('select id from public.plans order by id', $$values ('plan-sen
 select is_empty($$select * from public.plan_participants where plan_id = 'plan-draft'$$, 'and so do its participants');
 select results_eq('select id from public.busy_blocks', $$values ('b-ben')$$, 'busy blocks: the owner sees their own');
 select results_eq('select id from public.take_comments order by id', $$values ('c-ana'), ('c-cal')$$, 'Ben sees comments from both his friends');
+select results_eq('select name from public.habits', $$values ('Climbing')$$, 'a shared habit is visible to its members; a private one is not');
+select results_eq('select habit_id::text from public.checkins', $$values ('10000000-0000-0000-0000-000000000002')$$, 'streaks (check-ins) only on shared habits');
+select results_eq('select achievement_id from public.user_achievements', $$values ('regular')$$, 'friends see earned achievements');
 
 -- ---------------------------------------------------------------- Dee (stranger)
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
@@ -117,6 +133,8 @@ select results_eq('select id from public.takes', $$values ('t-dee')$$, 'a strang
 select is_empty($$select * from public.free_busy('00000000-0000-0000-0000-00000000000b', '2026-12-01', '2026-12-31')$$, 'free/busy: strangers get nothing');
 select is_empty('select * from public.plans', 'a stranger sees no plans');
 select is_empty('select * from public.take_comments', 'a stranger sees no comments');
+select is_empty('select * from public.habits', 'a stranger sees no habits');
+select is_empty('select * from public.user_achievements', 'a stranger sees no achievements');
 select results_eq('select name from public.companions', $$values ('Rex')$$, 'a stranger sees only their own companion');
 
 -- A pending request makes both people visible to each other (so the request can be shown), nothing more.

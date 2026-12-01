@@ -85,8 +85,8 @@ test('a negotiation interrupted by a restart comes back as needs-decision, never
 test('the item catalog in the database matches the copy the tests use', opts, async t => {
   const store = new PgStore(url);
   t.after(() => store.close());
-  const rows = await store.sql`select id, kind, name, tier, rarity, price, how_earned, art, sort from public.items order by kind, sort`;
-  const fromDb = rows.map(r => ({ id: r.id, kind: r.kind, name: r.name, tier: r.tier, rarity: r.rarity, price: r.price, howEarned: r.how_earned, art: r.art, sort: r.sort }));
+  const rows = await store.sql`select id, kind, name, tier, rarity, price, how_earned, art, sort, seasonal from public.items order by kind, sort`;
+  const fromDb = rows.map(r => ({ id: r.id, kind: r.kind, name: r.name, tier: r.tier, rarity: r.rarity, price: r.price, howEarned: r.how_earned, art: r.art, sort: r.sort, seasonal: r.seasonal }));
   const expected = DEFAULT_ITEMS.map(({ startsAt, endsAt, ...i }) => i).sort((a, b) => a.kind.localeCompare(b.kind) || a.sort - b.sort);
   assert.deepEqual(fromDb, expected);
 });

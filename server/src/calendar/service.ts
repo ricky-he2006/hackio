@@ -47,6 +47,8 @@ export class CalendarService {
   private cache = new Map<string, Block[]>();
   private repo: CalendarRepo; private engine: Engine; private fetcher: Fetcher; private secret: Buffer; private now: () => number; private webhookUrl?: string;
   private timer: NodeJS.Timeout | null = null; private pending = new Set<string>(); private flush: NodeJS.Timeout | null = null;
+  /** Habits short of their target (RewardsService sets it), for suggested habit time. */
+  habitsFor?: (userId: string) => Promise<{ id: string; name: string; remaining: number; period: 'week' | 'month' }[]>;
   constructor(repo: CalendarRepo, engine: Engine, opts: CalendarOptions) {
     this.repo = repo; this.engine = engine; this.fetcher = opts.fetcher || fetch; this.secret = opts.stateSecret; this.now = opts.now || Date.now; this.webhookUrl = opts.webhookUrl;
     engine.externalBusy = id => this.cache.get(id) || [];
@@ -236,8 +238,43 @@ export class CalendarService {
       const kind = ['confirmed', 'booked'].includes(p.state) || (p.hostId !== userId && mine === 'in') ? 'plan' : 'proposed';
       return { planId: p.id, title: p.title, start: s, end: new Date(Date.parse(s) + (p.option.activity ? 2 : 1) * HOUR).toISOString(), kind, state: p.state, isHost: p.hostId === userId, others, myRsvp: mine ?? null };
     });
+    const habits = await this.habitSlots(userId, start, [...events, ...manual], holds);
     const review = this.engine.d.plans.filter(p => p.participants.includes(userId) && ((p.hostId === userId && p.state === 'awaiting_approval') || (p.hostId !== userId && p.invitedOnce && this.engine.canRsvp(p) && ['pending', 'reconfirm'].includes(p.rsvps[userId] || '')))).map(p => p.id);
-    return { start, events: [...events, ...manual], holds, review };
+    return { start, events: [...events, ...manual], holds: [...holds, ...habits], review };
+  }
+
+  /** Suggested habit time: for each habit still short this week, the first free 90 minutes on one of the person's usual
+   *  days and hours (from today on), never overlapping their events, plans, or another habit; right after a plan if one
+   *  ends in their window that day. Shown on their calendar only, as a dashed HABIT block. */
+  private async habitSlots(userId: string, start: string, events: { start: string; end: string; allDay: boolean }[], holds: { start: string; end: string; title: string }[]) {
+    if (!this.habitsFor) return [];
+    const habits = (await this.habitsFor(userId)).filter(h => h.period === 'week' || h.remaining > 0).slice(0, 6);
+    if (!habits.length) return [];
+    const ctx = this.engine.user(userId).private, today = local(new Date(this.now()).toISOString()).date;
+    const taken = [...events.filter(e => !e.allDay), ...holds].map(e => [Date.parse(e.start), Date.parse(e.end)]);
+    const out: { planId: string; title: string; start: string; end: string; kind: 'habit'; state: string; isHost: boolean; others: string[]; myRsvp: null; note: string; habitId: string }[] = [];
+    const free = (a: number, b: number) => !taken.some(([x, y]) => a < y && x < b);
+    for (const h of habits) {
+      for (let i = 0; i < Math.min(h.remaining, 3); i++) {
+        let placed = false;
+        for (let d = 0; d < 7 && !placed; d++) {
+          const date = new Date(Date.parse(`${start}T12:00:00Z`) + d * DAY).toISOString().slice(0, 10);
+          if (date < today || !ctx.days.includes(new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }) as never)) continue;
+          if (out.some(o => o.habitId === h.id && o.start.slice(0, 10) === instant(date, '12:00').slice(0, 10))) continue;
+          const winStart = Date.parse(instant(date, ctx.start)), winEnd = Date.parse(instant(date, ctx.end));
+          const after = holds.filter(x => Date.parse(x.end) >= winStart && Date.parse(x.end) + 90 * 60_000 <= winEnd && local(x.end).date === date).map(x => ({ t: Date.parse(x.end) + 30 * 60_000, note: `after ${x.title.toLowerCase()}` }));
+          const candidates = [...after, ...Array.from({ length: Math.max(0, Math.floor((winEnd - winStart) / (30 * 60_000))) }, (_, k) => ({ t: winStart + k * 30 * 60_000, note: '' }))];
+          for (const c of candidates) {
+            const a = c.t, b = a + 90 * 60_000;
+            if (b > winEnd || a < this.now() || !free(a, b)) continue;
+            taken.push([a, b]); placed = true;
+            out.push({ planId: `habit:${h.id}:${date}`, habitId: h.id, title: h.name, start: new Date(a).toISOString(), end: new Date(b).toISOString(), kind: 'habit', state: 'suggested', isHost: true, others: [], myRsvp: null, note: c.note });
+            break;
+          }
+        }
+      }
+    }
+    return out;
   }
 
   tick = async () => {

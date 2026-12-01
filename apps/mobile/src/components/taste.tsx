@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { CompanionFigure, artFor, type Species } from './Companion';
+import { Wearing } from './Companion';
 import { Input, Labeled } from './chrome';
 import { Btn, T } from './ui';
 import { companionName, connectLetterboxd, connectPinterest, importLetterboxdCsv, shareToCompanion, type TasteView } from '@/lib/taste';
@@ -20,7 +20,7 @@ export function CompanionSays({ children, size = 64 }: { children: ReactNode; si
   const c = S?.me.companion;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
-      {c ? <CompanionFigure species={c.species as Species} color={c.color} accent={c.accent} accessory={artFor(c, S?.catalog).accessory} size={size} /> : null}
+      {c ? <Wearing c={c} catalog={S?.catalog} size={size} /> : null}
       <View style={{ flex: 1, borderWidth: 2, borderColor: INK, borderTopLeftRadius: 14, borderTopRightRadius: 14, borderBottomRightRadius: 14, borderBottomLeftRadius: 4, backgroundColor: colors.lav1, paddingVertical: size > 56 ? 10 : 8, paddingHorizontal: 12 }}>
         <T style={{ fontSize: 14, lineHeight: 19 }}>{children}</T>
       </View>

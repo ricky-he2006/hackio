@@ -13,12 +13,13 @@ type Entry = { item: Item; owned?: OwnedItem };
 function Preview({ companion, item, size, catalog }: { companion: Companion; item: Item; size: number; catalog?: Item[] }) {
   const worn = artFor(companion, catalog);
   const accessory = item.kind === 'accessory' ? item.art.accessory : worn.accessory;
+  const accent = item.kind === 'accessory' ? item.art.accent ?? companion.accent : worn.accent;
   const background = item.kind === 'background' ? item.art.background : 'lavender';
   return (
     <View style={{ width: size, height: size, borderWidth: 2, borderColor: colors.ink, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.lav1 }}>
       <BackgroundArt background={background} size={size - 4} />
       <View style={{ position: 'absolute', left: size * 0.04, top: size * 0.06 }}>
-        <CompanionFigure species={companion.species as Species} color={companion.color} accent={companion.accent} accessory={accessory} size={size * 0.88} />
+        <CompanionFigure species={companion.species as Species} color={companion.color} accent={accent} accessory={accessory} size={size * 0.88} />
       </View>
     </View>
   );

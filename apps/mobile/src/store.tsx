@@ -20,7 +20,7 @@ export interface Crew {
 export interface LogDraft { rating: number; tags: Set<string>; photo: string | null; photoData: string | null; removePhoto: boolean }
 export interface UI {
   filter: string;
-  ptab: 'been' | 'want' | 'items';
+  ptab: 'habits' | 'been' | 'want' | 'items';
   pcat: string;
   psort: 'recent' | 'rating';
   catOpen: boolean;
@@ -44,7 +44,7 @@ export interface UI {
   calMonth?: string;
 }
 const freshUI = (): UI => ({
-  filter: 'All', ptab: 'been', pcat: 'Eat & Drink', psort: 'recent', catOpen: false, comments: new Set(), imports: {}, quick: null, nights: {}, logs: {},
+  filter: 'All', ptab: 'habits', pcat: 'Eat & Drink', psort: 'recent', catOpen: false, comments: new Set(), imports: {}, quick: null, nights: {}, logs: {},
   newTag: false, qr: false, skipWelcome: false, open: new Set(), crew: { open: false, friends: new Set(), placeId: null, placeName: null, query: 'restaurants' },
   location: null, locationStatus: 'fallback', readNotifications: new Set(), adv: 'list', rootTab: 'chat',
 });
