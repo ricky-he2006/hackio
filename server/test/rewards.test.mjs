@@ -1,5 +1,6 @@
 // RewardsService against Postgres (transactions and locks are the point, so no in-memory fake). Runs when
 // TEST_DATABASE_URL is set; uses throwaway users and removes them after.
+import { seedPlaces } from './helpers.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -8,6 +9,7 @@ import { Engine, nextSaturday } from '../src/engine/engine.ts';
 import { RewardsService } from '../src/rewards/service.ts';
 
 const url = process.env.TEST_DATABASE_URL;
+if (url) await seedPlaces(url);
 const opts = { skip: !url && 'TEST_DATABASE_URL not set' };
 const DAY = 86400_000;
 

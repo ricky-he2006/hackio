@@ -1,5 +1,6 @@
 // PgStore against a real database. Runs when TEST_DATABASE_URL points at a migrated Supabase database (the local
 // stack: `supabase start`); skipped otherwise. It only touches two throwaway users it creates, and deletes them after.
+import { seedPlaces } from './helpers.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -8,6 +9,7 @@ import { Engine, nextSaturday } from '../src/engine/engine.ts';
 import { DEFAULT_ITEMS } from '../src/engine/catalog.ts';
 
 const url = process.env.TEST_DATABASE_URL;
+if (url) await seedPlaces(url);
 const opts = { skip: !url && 'TEST_DATABASE_URL not set (start the local Supabase stack to run this)' };
 const offline = { delay: 0, search: async () => ({ status: 'unavailable', summary: 'Not connected', sources: [], checkedAt: null }) };
 

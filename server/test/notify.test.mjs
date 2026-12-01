@@ -11,9 +11,10 @@ import { createApp } from '../src/app.ts';
 import { NotifyService, backoffDays, deliverAt, inQuiet } from '../src/notify/service.ts';
 import { instant } from '../src/calendar/service.ts';
 import { unsafe } from '../src/engine/safety.ts';
-import { testAuth } from './helpers.mjs';
+import { testAuth, seedPlaces } from './helpers.mjs';
 
 const url = process.env.TEST_DATABASE_URL;
+if (url) await seedPlaces(url);
 const opts = { skip: !url && 'TEST_DATABASE_URL not set' };
 const DAY = 86400_000, MIN = 60_000;
 const offline = { delay: 0, search: async () => ({ status: 'unavailable', summary: '', sources: [], checkedAt: null }) };
