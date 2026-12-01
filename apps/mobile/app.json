@@ -69,7 +69,13 @@
       "expo-sharing",
       "@react-native-community/datetimepicker",
       "expo-splash-screen",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Disco adds tentative holds to a \u201cDisco\u201d calendar and plans around your busy times. Event titles stay on your phone."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

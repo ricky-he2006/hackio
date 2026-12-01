@@ -1,5 +1,6 @@
 /** Plan screens 3–6, 12, 18 and "Change something", ported from public/app.js. */
 import { router, Stack } from 'expo-router';
+import HoldDetailScreen from './HoldDetail';
 import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
@@ -427,7 +428,8 @@ export function RateScreen({ p }: { p: Plan }) {
 export function PlanScreen({ p, view }: { p: Plan; view: PlanView }) {
   switch (view) {
     case 'working': return <WorkingScreen p={p} />;
-    case 'approve': return p.isHost && p.state === 'awaiting_approval' ? <ApproveScreen p={p} /> : <DetailsScreen p={p} />;
+    // A first proposal is a hold to review (HoldDetail mock); a revision after invites went out keeps the approve sheet.
+    case 'approve': return p.isHost && ['awaiting_approval', 'negotiating'].includes(p.state) && !p.hasPendingChange ? <HoldDetailScreen p={p} /> : p.isHost && p.state === 'awaiting_approval' ? <ApproveScreen p={p} /> : <DetailsScreen p={p} />;
     case 'changed': return p.isHost && p.state === 'awaiting_approval' && p.hasPendingChange ? <ChangedScreen p={p} /> : <DetailsScreen p={p} />;
     case 'invite': return !p.isHost && p.canRsvp ? <InviteScreen p={p} /> : <DetailsScreen p={p} />;
     case 'change': return <ChangeScreen p={p} />;

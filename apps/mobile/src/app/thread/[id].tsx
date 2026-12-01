@@ -23,7 +23,8 @@ export default function ThreadScreen() {
   if (!t) return <Screen><Titlebar title="Adventure chat" /><Content><T style={type.body15}>This adventure chat isn’t available. It may have been cancelled or you’re no longer on it.</T></Content></Screen>;
   const latest = latestByPlan(t.messages);
   const sub = [dparts(t.date).long, t12(t.time), t.place].filter(Boolean).join(' · ');
-  const p = S.plans.find(x => x.id === t.id), waiting = p?.isHost && p.state === 'awaiting_approval', invitees = (p?.participants || []).filter(u => u.id !== S.me.id).length;
+  const p = S.plans.find(x => x.id === t.id), waiting = p?.isHost && p.state === 'awaiting_approval' && p.hasPendingChange, // fresh proposals show the PROPOSED card instead
+    invitees = (p?.participants || []).filter(u => u.id !== S.me.id).length;
   const tailored = !!p?.suggestions?.length, replies = p ? (tailored ? p.suggestions! : stuckReplies(p)) : [];
   const send = act(async () => { const text = (store.drafts.message || '').trim(); if (text && !pending) await sendChat(text, t.id); });
   return (

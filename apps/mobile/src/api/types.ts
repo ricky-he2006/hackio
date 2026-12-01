@@ -98,6 +98,14 @@ export interface Plan {
   myNightRating?: number | null;
   nightRatings: { author: User; placeId: string; rating: number; quote: string }[];
   stopSaves: Record<string, number>;
+  /** Hold extras. */
+  rating?: number | null;
+  suggestedInvitees?: { user: User; reason: string }[];
+  conflicts?: { id: string; title: string; state: PlanState }[];
+  proposalExpiresAt?: string | null;
+  expiresAt?: string;
+  guests?: { id: string; name: string; rsvp: 'pending' | 'in' | 'out' }[];
+  tasteReason?: string | null;
 }
 export interface Recommendation {
   place: Place;
@@ -160,6 +168,7 @@ export interface Me extends User {
 export interface Friend extends User { ratings: number; adventures: number }
 export interface Person extends User { mutual: string[]; ratings: number }
 export interface AppState {
+  revision: number;
   me: Me;
   catalog: Item[];
   chat: ChatMessage[];

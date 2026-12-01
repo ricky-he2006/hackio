@@ -6,6 +6,7 @@ import type { ChatMessage, FeedReview, Match, Opportunity, Option, Place, Plan, 
 import { planRoute, ago, colorOf, distance, dparts, firstRaw, group, hoursLabel, initials, lastEntry, meta, names, partOfDay, price, scoreText, shortGap, STATUS_TILT, status, statusLine, stops, t12, typeTag, WORDS, canPlan } from '@/lib/format';
 import { goPlace, goPlan, goThread } from '@/nav';
 import { report } from '@/lib/safety';
+import { CompanionLine, ProposedCard } from './holds';
 import { store, useStore } from '@/store';
 import { colors, font, quoteSizes, scoreColor, shadow, type } from '@/theme';
 import { Ball, Field, SendButton } from './chrome';
@@ -175,6 +176,8 @@ export function RoundingCard({ p }: { p: Plan }) {
   );
 }
 export function PlanAttachment({ p }: { p: Plan }) {
+  // A fresh proposal is a hold waiting for the host: the PROPOSED card (Chat mock).
+  if (p.isHost && p.state === 'awaiting_approval' && !p.hasPendingChange) return <ProposedCard p={p} />;
   if (p.isHost && ['negotiating', 'awaiting_approval', 'needs_decision'].includes(p.state) && !p.hasPendingChange) return <RoundingCard p={p} />;
   return <AdvCard p={p} />;
 }
@@ -329,9 +332,14 @@ export function Message({ m, isLatestForPlan, isLast, h }: { m: ChatMessage; isL
     <Card key={mem.id} pad="rowPad" row gap={10}><T style={[type.body14, { flex: 1 }]}>{mem.text}</T><Pill onPress={() => h.onForget?.(mem.id)}>Forget</Pill></Card>
   ));
   if (m.kind === 'reviewDraft' && m.placeId) extra = <Btn variant="primary" size="h48" onPress={() => h.onLog?.(m.placeId!, m.rating)}>Log it</Btn>;
-  if (m.kind === 'threadLink') { const t = (S.threads || []).find(x => x.id === m.planId); if (t) extra = <Btn variant="primary" size="h48" style={{ alignSelf: 'flex-start' }} onPress={() => goThread(t.id)}>{`Open ${t.title} chat`}</Btn>; }
+  if (m.kind === 'threadLink') {
+    const t = (S.threads || []).find(x => x.id === m.planId);
+    // A proposal waiting for the host shows right in the main chat (Chat mock); otherwise, a way into the adventure's chat.
+    if (plan && plan.isHost && plan.state === 'awaiting_approval' && !plan.hasPendingChange && isLatestForPlan) extra = <><ProposedCard p={plan} />{t ? <T accessibilityRole="link" onPress={() => goThread(t.id)} style={[type.link, { marginLeft: 44 }]}>{`Open ${t.title} chat`}</T> : null}</>;
+    else if (t) extra = <Btn variant="primary" size="h48" style={{ alignSelf: 'flex-start' }} onPress={() => goThread(t.id)}>{`Open ${t.title} chat`}</Btn>;
+  }
   if (m.kind === 'review' && m.placeId) extra = <LabelPill onPress={() => goPlace(m.placeId!)}>See what friends say</LabelPill>;
-  return <Col gap={12}><AgentText text={m.text} />{extra}</Col>;
+  return <Col gap={12}><CompanionLine text={m.text} />{extra}</Col>;
 }
 export function latestByPlan(messages: ChatMessage[]) {
   const latest: Record<string, number> = {};

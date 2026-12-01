@@ -1,17 +1,67 @@
 /** Settings: private agent context, proactive planning, blocked people. */
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { sendChat } from '@/actions';
 import { CheckRowInput, Content, DateTimeField, Input, Labeled, Screen, Select, TextArea, Titlebar, TogglePill } from '@/components/chrome';
 import { ChevronIcon, LockIcon } from '@/components/icons';
 import { Av, Btn, Card, Pill, Row, T } from '@/components/ui';
 import { unblock } from '@/lib/safety';
+import * as WebBrowser from 'expo-web-browser';
+import { useFocusEffect } from 'expo-router';
+import { appleEnabled, appleSupported, disableApple, enableApple } from '@/lib/appleCalendar';
 import { cap, colorOf, firstRaw } from '@/lib/format';
 import { back, tab } from '@/nav';
 import { useStore, useAction, store } from '@/store';
 import { font, type } from '@/theme';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+type CalStatus = { connections: { provider: 'google' | 'apple'; status: string; lastSyncedAt: string | null; error: string | null }[]; googleConfigured: boolean; holdExpiryHours: number };
+const EXPIRY: [string, string][] = [['12', '12 hours'], ['24', '1 day'], ['48', '2 days'], ['72', '3 days'], ['168', '1 week']];
+
+/** Calendars: Google (server OAuth, events + free/busy only), Apple (on the phone), and when unanswered holds expire. */
+function CalendarsCard() {
+  const act = useAction();
+  const [st, setSt] = useState<CalStatus | null>(null);
+  const [apple, setApple] = useState(false);
+  const load = useCallback(() => { store.api<CalStatus>('/calendar/status').then(setSt).catch(() => {}); appleEnabled().then(setApple); }, []);
+  useFocusEffect(load);
+  const google = st?.connections.find(c => c.provider === 'google');
+  const connectGoogle = act(async () => {
+    const { url } = await store.api<{ url: string }>('/calendar/google/start', {});
+    const r = await WebBrowser.openAuthSessionAsync(url, 'disco://adventures');
+    if (r.type === 'success') store.showToast(new URL(r.url).searchParams.get('google') === 'connected' ? 'Google Calendar connected.' : 'Google Calendar didn’t connect.');
+    load(); await store.refresh();
+  });
+  return (
+    <Card pad="pad" gap={12}>
+      <T style={type.eyebrow}>Calendars</T>
+      <T style={type.meta}>Your companion plans around busy times and adds tentative holds you approve. Friends’ companions only see when you’re busy, never what.</T>
+      <Row gap={10}>
+        <View style={{ flex: 1 }}>
+          <T style={[type.body15, font('body', 700)]}>Google Calendar</T>
+          <T style={type.meta12}>{google ? (google.error ? google.error : google.lastSyncedAt ? 'Connected · synced' : 'Connected') : st && !st.googleConfigured ? 'Needs setup on the server' : 'Events and free/busy only'}</T>
+        </View>
+        {google ? <Pill onPress={act(async () => { await store.api('/calendar/disconnect', { provider: 'google' }); load(); store.showToast('Google Calendar disconnected. Disco’s holds were removed from it.'); })}>Disconnect</Pill>
+          : <Pill variant="primary" disabled={!st?.googleConfigured} onPress={connectGoogle}>Connect</Pill>}
+      </Row>
+      {appleSupported ? (
+        <Row gap={10}>
+          <View style={{ flex: 1 }}>
+            <T style={[type.body15, font('body', 700)]}>Apple Calendar</T>
+            <T style={type.meta12}>{apple ? 'On · holds go in a “Disco” calendar' : 'Titles stay on your phone'}</T>
+          </View>
+          {apple ? <Pill onPress={act(async () => { await disableApple(); load(); store.showToast('Apple Calendar turned off. The Disco calendar was removed.'); })}>Turn off</Pill>
+            : <Pill variant="primary" onPress={act(async () => { if (await enableApple()) { load(); store.showToast('Apple Calendar on.'); } else store.showToast('Calendar access is off. Turn it on in iOS Settings.'); })}>Turn on</Pill>}
+        </Row>
+      ) : null}
+      <Labeled label="Unanswered holds expire after">
+        <Select label="Unanswered holds expire after" value={String(st?.holdExpiryHours ?? 48)} options={EXPIRY}
+          onChange={v => { void act(async () => { await store.api('/settings', { holdExpiryHours: Number(v) }); load(); store.showToast('Saved.'); })(); }} />
+      </Labeled>
+    </Card>
+  );
+}
 
 export default function SettingsScreen() {
   const { S } = useStore();
@@ -71,6 +121,7 @@ export default function SettingsScreen() {
             <Pill onPress={act(async () => { await store.api('/temporary/clear', {}); await store.refresh(); store.showToast('Cleared.'); })}>Clear them</Pill>
           </Card>
         ) : null}
+        <CalendarsCard />
         {S.blocked?.length ? (
           <Card pad="pad" gap={10}>
             <T style={type.eyebrow}>Blocked</T>

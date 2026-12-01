@@ -112,3 +112,24 @@ test('taste is encrypted at rest: the database holds ciphertext only, and delete
   await repo.deleteAll(a);
   for (const table of ['taste_versions', 'taste_signals', 'taste_sources', 'taste_state']) assert.equal((await store.sql`select count(*)::int as n from ${store.sql('public.' + table)} where user_id = ${a}`)[0].n, 0, table);
 });
+
+test('calendar storage: titles and tokens encrypted at rest; replacing a source swaps its events', opts, async t => {
+  const { PgCalendarRepo } = await import('../src/calendar/repo.ts');
+  const { randomBytes } = await import('node:crypto');
+  const a = randomUUID(), key = randomBytes(32), store = new PgStore(url);
+  t.after(async () => { await store.sql`delete from auth.users where id = ${a}`; await store.close(); });
+  await store.sql`insert into auth.users (id, email) values (${a}, ${a + '@test.invalid'})`;
+  const repo = new PgCalendarRepo(store.sql, key);
+  await repo.saveConnection(a, { provider: 'google', status: 'connected', secret: '{"accessToken":"GTOKEN"}', watch: null, lastSyncedAt: null, error: null, connectedAt: new Date().toISOString() });
+  await repo.replaceEvents(a, 'google', [{ source: 'google', externalId: 'e1', start: '2026-12-05T21:00:00.000Z', end: '2026-12-05T22:00:00.000Z', allDay: false, title: 'SECRETMEETING' }]);
+  const [row] = await store.sql`select title from public.calendar_events where user_id = ${a}`;
+  const [conn] = await store.sql`select secret from public.calendar_connections where user_id = ${a}`;
+  assert.match(row.title, /^enc:v1:/); assert.ok(!row.title.includes('SECRETMEETING'));
+  assert.match(conn.secret, /^enc:v1:/); assert.ok(!conn.secret.includes('GTOKEN'));
+  assert.equal((await repo.events(a, '2026-12-01T00:00:00Z', '2026-12-31T00:00:00Z'))[0].title, 'SECRETMEETING');
+  assert.equal((await repo.eventsFrom('2026-12-01T00:00:00Z')).find(x => x.userId === a).event.title, null, 'the cache load never decrypts titles');
+  await repo.replaceEvents(a, 'google', []);
+  assert.equal((await repo.events(a, '2026-12-01T00:00:00Z', '2026-12-31T00:00:00Z')).length, 0);
+  await repo.removeConnection(a, 'google');
+  assert.equal((await repo.connections(a)).length, 0);
+});

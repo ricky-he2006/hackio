@@ -97,11 +97,11 @@ The web app uses plain CSS, not Tailwind, so per the brief we **do not** use Nat
 - [x] Last.fm stub behind `LASTFM_ENABLED` (off)
 
 ### Phase 5 — Calendar
-- [ ] Google Calendar OAuth (events + free/busy), `events.watch` + channel renewal
-- [ ] Apple Calendar via EventKit, dedicated "Disco" calendar, "Proposed: " prefix
-- [ ] Free/busy sync; tentative holds; approval UI (`Chat`, `Calendar`, `HoldDetail` mocks)
-- [ ] Suggested invitees; companion-to-companion invite workflow (Inngest); SMS/web RSVP
-- [ ] Expiry, overlap avoidance + conflict flags, cancellation → alternative
+- [x] Google Calendar OAuth (exactly calendar.events + calendar.freebusy; partial grants refused), `events.watch` with renewal a day before expiry and token-checked webhook. Tested against a fake Google API; **needs a Google OAuth client to test for real**
+- [x] Apple Calendar via EventKit on the phone: dedicated "Disco" calendar, "Proposed: " prefix until confirmed; busy times uploaded without titles. Verified on the simulator (hold written to the Disco calendar, busy times uploaded)
+- [x] Free/busy from connected calendars feeds every private check and `public.free_busy` (times only, friends only); tentative holds on Google follow plan state; PROPOSED card, HoldDetail, and Calendar built to the `Chat`, `HoldDetail`, and `Calendar` mocks and compared side by side
+- [x] Suggested invitees (free that day by their own agent's check, plus a public reason); invites go companion to companion (each invitee gets a tentative hold); guests not on Disco get a link texted from the host's own phone and reply on a web page. Inngest not needed (DECISIONS #24)
+- [x] Proposal and invitation expiry (person's setting), overlap avoidance (negotiation never proposes a clash) + conflict flags, cancellation/decline → host decides with the existing alternative suggestions
 
 ### Phase 6 — Habits + rewards
 - [ ] Habits, one-tap check-ins, auto check-ins from completed plans (`You`, `CheckIn` mocks)

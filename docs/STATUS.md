@@ -1,6 +1,6 @@
 # Disco v1 — Status
 
-_Last updated: Dec 1, 2026 · end of Phase 4_
+_Last updated: Dec 1, 2026 · end of Phase 5_
 
 ## Done
 
@@ -49,6 +49,15 @@ To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root
 - **Screens:** onboarding step 2 (TasteConnect mock, real connections), You › Taste (Taste mock), Edit, and Sources. Checked side by side with both mocks on the iOS Simulator.
 - **Verified on the iOS Simulator:** created a companion as Arnav, connected Letterboxd to a live public feed (50 films imported, first version stored encrypted), viewed and exported taste.md, and shared a link from Safari through the share extension into the companion (stored as host and URL only). Tests: 140 server, 52 RLS, 8 app.
 
+### Phase 5: calendar holds
+- **Holds are your side of a plan.** When the negotiation finds a time, the host gets a PROPOSED card in chat (Chat mock) and a review screen (HoldDetail mock): remove people (red ✗), add suggested friends (green +, then their agent checks privately), add guests not on Disco, change the time, decline, or approve and send. Nothing is sent before approval. Each invitee then gets a tentative hold of their own.
+- **Calendars:** Google (server OAuth, events + free/busy only; tentative "Proposed: …" events that confirm or disappear with the plan; push notifications renewed before they lapse) and Apple (on the phone: a "Disco" calendar for holds, busy times uploaded without titles). Busy times from either feed every private availability check; friends' companions get times only, through `public.free_busy`.
+- **Suggested invitees:** friends who are free that day (by their own agent's private check, reported only as the day) and have a public reason (rated or saved the place, or like that kind of place). Fictional and blocked people are never suggested.
+- **Guests not on Disco:** the host's own phone texts them a link (Disco never sees the number); they reply on a small web page that shows only the invite.
+- **Expiry and conflicts:** unanswered proposals and invitations lapse after the person's chosen time (Settings, 12 hours to a week); the negotiation never proposes a time that clashes with someone's commitments; overlapping plans are flagged on the card and the review screen.
+- **Calendar view:** week strip, day timeline, "N plans to review" banner (Calendar mock), with your events solid and holds dashed; Apple event titles come from the phone.
+- **Verified on the iOS Simulator:** as Arnav, asked for "dinner saturday with ricky and aditya", got the PROPOSED card in the main chat, reviewed and approved on HoldDetail, turned on Apple Calendar (hold written to the simulator's Disco calendar, busy times uploaded), and viewed the week. Ricky's API view shows the incoming hold to review. Tests: 151 server, 55 RLS, 8 app.
+
 ## Known differences from the web app (Phase 1)
 - **Place map:** the Google Maps embed (an iframe) is replaced by the OpenStreetMap snippet. The "Open in Google Maps" link remains.
 - **Dropdowns and time inputs:** `<select>` uses the iOS action sheet. Date and time fields use the native compact picker. Both look different from browser controls by necessity.
@@ -66,8 +75,12 @@ To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root
 - **The share extension on a real phone** needs an Apple Developer team (App Group signing). On the simulator it works with ad-hoc signing (`SHARE_EXTENSION=1`).
 - **Model-written taste** runs only with a model key; the tested path uses a fake model and the deterministic summary.
 
+## Not verified yet (Phase 5)
+- **Google Calendar** has only run against a fake Google API. It needs a Google OAuth client (Web) with the redirect URI registered, and for push notifications a public https webhook URL. Google also requires app verification for calendar scopes before the public can connect.
+- **Guest texts** open Messages with the link; sending was not exercised on the simulator (it has no Messages account).
+
 ## Stubbed or not started
-Phases 5–8 (calendar, habits/rewards, notifications/safety, polish) are not started.
+Phases 6–8 (habits/rewards, notifications/safety, polish) are not started. Habit holds (the cream HABIT blocks in the Calendar mock) arrive with habits in Phase 6.
 
 ## Manual setup needed (for later phases)
 - Xcode (above), and an Apple Developer account for Sign in with Apple, push, and the share extension.

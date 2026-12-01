@@ -2,7 +2,7 @@
 -- Run with: supabase test db. Works on an empty or a seeded database: fixtures use their own ids and roll back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(52);
+select plan(55);
 
 -- Four people: Ana and Ben are friends, Cal is Ben's friend but a stranger to Ana, Dee is a stranger to everyone.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -43,6 +43,9 @@ insert into public.taste_versions (user_id, version, source, content) values ('0
 insert into public.taste_signals (user_id, source, external_id, kind, title, occurred_at) values ('00000000-0000-0000-0000-00000000000a', 'share', 'x', 'link', 'Jazz', now());
 insert into public.taste_sources (user_id, source) values ('00000000-0000-0000-0000-00000000000a', 'letterboxd');
 insert into public.taste_state (user_id, next_rewrite_at) values ('00000000-0000-0000-0000-00000000000a', now());
+-- Ben's Google calendar: 16:00–17:00 New York time on Dec 5, title encrypted.
+insert into public.calendar_events (user_id, source, external_id, start_at, end_at, title) values ('00000000-0000-0000-0000-00000000000b', 'google', 'g1', '2026-12-05T21:00:00Z', '2026-12-05T22:00:00Z', 'enc:v1:secret');
+insert into public.calendar_connections (user_id, provider, secret) values ('00000000-0000-0000-0000-00000000000b', 'google', 'enc:v1:tok');
 insert into public.media (kind, id, type, data) values ('avatar', '00000000-0000-0000-0000-00000000000a', 'image/png', '\x89');
 
 -- Companions for everyone; Cal also joins Ben's sent plan, so Ana and Cal now share a plan without being friends.
@@ -73,7 +76,10 @@ select results_eq('select place_id from public.saves', $$values ('p2')$$, 'saves
 select is_empty('select * from public.private_context', 'private context: not readable from the client, even your own');
 select is_empty('select * from public.busy_blocks', 'busy blocks: a friend''s titles and blocks are hidden');
 select results_eq($$select start_time::text, end_time::text from public.free_busy('00000000-0000-0000-0000-00000000000b', '2026-12-01', '2026-12-31')$$,
-  $$values ('18:00:00', '20:00:00')$$, 'free/busy: a friend''s times are visible');
+  $$values ('16:00:00', '17:00:00'), ('18:00:00', '20:00:00')$$, 'free/busy: a friend''s times are visible, including their connected calendar (in local time)');
+select throws_ok('select * from public.calendar_events', '42501', null, 'calendar events (and titles) are server-only');
+select throws_ok('select * from public.calendar_connections', '42501', null, 'calendar tokens are server-only');
+select throws_ok('select * from public.calendar_writes', '42501', null, 'calendar write records are server-only');
 select results_eq('select id from public.plans order by id', $$values ('plan-draft'), ('plan-sent')$$, 'plans: your drafts and invitations you received');
 select is_empty('select * from public.plan_private', 'plan private data (overrides, negotiation log) is server-only');
 select results_eq('select id from public.chat_messages', $$values ('m-ana')$$, 'chat: own messages only');

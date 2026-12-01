@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { modelJson, providerStatus, searchPlace, googlePlace, venueDetails, placesEnabled, PLACE_MATCH_RULE, type ModelJson, type SearchPlace, type GooglePlace, type VenueDetails } from './providers.ts';
-import type { Candidate, ChatMessage, Companion, Item, OwnedItem, Species, Facts, LogEntry, Opportunity, Place, Plan, PlanOption, PrivateContext, Review, State, Store, Suggestion, User, Weekday } from './types.ts';
+import type { Candidate, ChatMessage, Companion, Guest, Item, OwnedItem, Species, Facts, LogEntry, Opportunity, Place, Plan, PlanOption, PrivateContext, Review, State, Store, Suggestion, User, Weekday } from './types.ts';
 import { AppError, assert, clean, firstName, isLive, proactiveDefaults, publicUser, strangerUser, uid } from './util.ts';
 import { cleanName, nameProblem } from './names.ts';
 import { citeTaste, type TasteDoc } from '../taste/doc.ts';
@@ -75,6 +75,7 @@ export function validatePrivate<T extends PrivateContext>(input: Input, current:
   assert(minutes(next.start) < minutes(next.end), 'Your end time must be after your start time.');
   for (const key of ['dietary', 'preferences', 'interests'] as const) if (input[key] !== undefined) next[key] = clean(input[key], 500);
   if (input.energy !== undefined) { assert(['low', 'medium', 'high'].includes(input.energy), 'Choose an energy level.'); next.energy = input.energy; }
+  if (input.holdExpiryHours !== undefined) { const h = Number(input.holdExpiryHours); assert(Number.isInteger(h) && h >= 6 && h <= 168, 'Holds can expire after 6 hours to 7 days.'); next.holdExpiryHours = h; }
   if (input.days !== undefined) { assert(Array.isArray(input.days) && input.days.every((d: string) => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].includes(d)), 'Invalid available days.'); next.days = [...new Set(input.days)]; }
   return next;
 }
@@ -170,6 +171,8 @@ export class Engine {
   cuisineWords?: string[];
   /** This person's own taste (TasteService sets it). Only ever called with the id of the person being served. */
   tasteFor?: (id: string) => TasteDoc | null;
+  /** Busy times from this person's connected calendars (CalendarService sets it). Times only; titles never enter. */
+  externalBusy?: (id: string) => { date: string; start: string; end: string }[];
   constructor(store: Store, { delay = 400, model = modelJson, search = searchPlace, lookup = googlePlace, details = venueDetails }: EngineOptions = {}) { this.store = store; this.delay = delay; this.model = model; this.search = search; this.lookup = lookup; this.details = details; this.photoSecret = randomBytes(32); }
   get d(): State { return this.store.data; }
   user(id: string): User { const u = this.d.users[id]; assert(u, 'User not found.', 404); return u; }
@@ -357,7 +360,7 @@ export class Engine {
   /** When this person can't make it: their private calendar blocks plus the other adventures they've committed to
    *  (hosting once invites are out, or said they're in). Only their own agent reads this; the group just hears "another time". */
   busy(id: string, exceptPlanId: string | null = null) {
-    const blocks = (this.user(id).calendar || []).map(b => ({ date: b.date, start: b.start, end: b.end }));
+    const blocks = [...(this.user(id).calendar || []).map(b => ({ date: b.date, start: b.start, end: b.end })), ...(this.externalBusy?.(id) || [])];
     const committed = this.d.plans.filter(p => p.id !== exceptPlanId && p.participants.includes(id) && p.invitedOnce && p.state !== 'cancelled'
       && (p.hostId === id || ['in', 'reconfirm'].includes(p.rsvps?.[id])));
     return [...blocks, ...committed.map(p => this.approvedCurrent(p) ? p.option : p.previous).filter((o): o is PlanOption => !!o)
@@ -411,7 +414,12 @@ export class Engine {
     return { changeBy: p.changeBy && this.d.users[p.changeBy] ? publicUser(this.user(p.changeBy)) : null, resolved,
       nightRatings: night.map(r => ({ userId: r.userId, author: publicUser(this.user(r.userId)), placeId: r.placeId, rating: r.rating, quote: r.quote })),
       myNightRating: mine.length ? Math.round(mine.reduce((a, r) => a + r.rating, 0) / mine.length * 10) / 10 : null,
-      stopSaves: Object.fromEntries(stops.map(s => [s, this.user(id).friends.filter(f => this.user(f).saved.includes(s)).length])) };
+      stopSaves: Object.fromEntries(stops.map(s => [s, this.user(id).friends.filter(f => this.user(f).saved.includes(s)).length])),
+      // Hold extras: the proposal card and detail screen.
+      rating: Math.max(0, ...this.visibleReviews(id).filter(r => r.placeId === p.option.place.id && r.userId !== id && r.rating >= 7).map(r => r.rating)) || null,
+      suggestedInvitees: this.suggestedInvitees(id, p), conflicts: this.conflictsFor(id, p), proposalExpiresAt: p.hostId === id ? p.proposalExpiresAt ?? null : null,
+      guests: p.hostId === id ? (p.guests || []).map(g => ({ id: g.id, name: g.name, rsvp: g.rsvp })) : (p.guests || []).filter(g => g.rsvp === 'in').map(g => ({ id: g.id, name: g.name, rsvp: g.rsvp })),
+      tasteReason: citeTaste(this.tasteFor?.(id), `${p.option.place.name} ${p.option.place.category} ${p.option.place.tags.join(' ')}`) };
   }
   sharedWindow(members: string[]) {
     // Runs inside the agents' boundary; only the conclusion leaves, and only as day + part of day.
@@ -807,8 +815,11 @@ export class Engine {
         if (p.option.place.id !== before) continue;
       }
       if (!codes.length) {
-        p.state = 'awaiting_approval'; p.history.push({ text: `Route ready for approval: ${p.option.time} at ${p.option.place.name}`, at: new Date().toISOString() });
-        this.addChat(p.hostId, 'agent', 'We found a plan that fits the group’s schedule and proposed allowance. Review the venue details, then send the invites when you’re ready.', { kind: 'plan', planId: p.id }); this.dietCaveat(p.hostId, p); this.store.save(); return;
+        p.state = 'awaiting_approval'; if (!p.invitedOnce) p.proposalExpiresAt = new Date(Date.now() + this.holdHours(p.hostId) * 3600_000).toISOString(); p.history.push({ text: `Route ready for approval: ${p.option.time} at ${p.option.place.name}`, at: new Date().toISOString() });
+        const n = p.participants.length, [h, m] = p.option.time.split(':').map(Number);
+        const when = `${dayOf(p.option.date)} ${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}`;
+        this.addChat(p.hostId, 'agent', p.invitedOnce ? 'We found a plan that fits the group’s schedule and proposed allowance. Review the venue details, then send the invites when you’re ready.'
+          : `${when} works for ${n > 2 ? `all ${n === 3 ? 'three' : n} of you` : 'both of you'}. Nothing goes out until you approve.`, { kind: 'plan', planId: p.id }); this.dietCaveat(p.hostId, p); this.store.save(); return;
       }
       p.log.push({ id: uid(), round, type: 'counter', text: codes.map(c => publicCodes[c]).join(' · '), at: new Date().toISOString() }); this.store.save();
       if (round === 3) break;
@@ -848,7 +859,7 @@ export class Engine {
     assert(p.participants.every(x => this.check(x, p, p.option).type === 'accept'), 'Someone’s constraints changed. Recheck the plan before inviting.', 409);
     const revised = p.invitedOnce;
     p.rsvps = Object.fromEntries(p.participants.map(x => [x, x === id ? 'in' : p.rsvps[x] === 'in' || p.rsvps[x] === 'reconfirm' ? 'reconfirm' : 'pending']));
-    p.invitedOnce = true; p.state = 'invited'; p.invitedAt = new Date().toISOString(); p.expiresAt = new Date(Date.now() + 24 * 3600_000).toISOString();
+    p.invitedOnce = true; p.state = 'invited'; p.invitedAt = new Date().toISOString(); p.expiresAt = new Date(Date.now() + this.holdHours(id) * 3600_000).toISOString();
     p.approvedRevision = p.revision;
     p.history.push({ text: revised ? 'Host approved the change; reconfirmations sent' : 'Host approved; invitations sent', at: new Date().toISOString() });
     for (const x of p.participants.filter(x => x !== id)) this.addChat(x, 'agent', revised ? `${this.user(id).name} approved a revised plan. Does the new route work for you?` : `${this.user(id).name} invited you to ${p.option.place.name}. Your agent checked the proposed schedule and allowance.`, { kind: 'plan', planId: p.id });
@@ -918,7 +929,99 @@ export class Engine {
     }
     p.history.push({ text: `${this.user(id).name} rated the night`, at: new Date().toISOString() }); this.store.save(); return { ok: true };
   }
-  expireInvites() { let changed = false; for (const p of this.d.plans) if (p.state === 'invited' && Date.parse(p.expiresAt || '') <= Date.now()) { p.state = 'needs_decision'; p.issue = 'Invitations expired. Review the plan and send a fresh proposal.'; changed = true; } if (changed) this.store.save(); }
+  /** Unanswered holds lapse: sent invitations go back to the host to decide; an unapproved proposal is withdrawn. */
+  expireInvites() {
+    let changed = false;
+    for (const p of this.d.plans) {
+      if (p.state === 'invited' && Date.parse(p.expiresAt || '') <= Date.now()) { p.state = 'needs_decision'; p.issue = 'Invitations expired. Review the plan and send a fresh proposal.'; changed = true; }
+      if (p.state === 'awaiting_approval' && !p.invitedOnce && p.proposalExpiresAt && Date.parse(p.proposalExpiresAt) <= Date.now()) {
+        p.state = 'cancelled'; p.revision++; p.history.push({ text: 'The proposal expired before it was approved', at: new Date().toISOString() });
+        this.addChat(p.hostId, 'agent', `I let the ${p.title} proposal go since it wasn’t approved in time. Nothing was sent. Ask me again any time.`, { kind: 'plan', planId: p.id });
+        changed = true;
+      }
+    }
+    if (changed) this.store.save();
+  }
+  holdHours(id: string) { return this.d.users[id]?.private.holdExpiryHours ?? 48; }
+
+  /** Before invitations go out, the host can add a friend (their agent checks the plan privately) or remove someone. */
+  addInvitee(id: string, planId: string, userId: string) {
+    const p = this.planFor(id, planId, true);
+    assert(!p.invitedOnce && ['awaiting_approval', 'needs_decision'].includes(p.state) && !this.jobs.has(p.id), 'Invitations already went out. Ask for a change instead.', 409);
+    assert(this.user(id).friends.includes(userId) && isLive(this.d.users[userId]) && !p.participants.includes(userId), 'Choose a friend who uses Disco.');
+    assert(p.participants.length < 9, 'That’s the most people one plan can hold.');
+    this.recordNegotiation(id, [userId]);
+    p.participants.push(userId);
+    p.history.push({ text: `${this.user(id).name} added ${this.user(userId).name}`, at: new Date().toISOString() });
+    this.startNegotiation(p); return { planId: p.id };
+  }
+  removeInvitee(id: string, planId: string, userId: string) {
+    const p = this.planFor(id, planId, true);
+    assert(!p.invitedOnce && !['cancelled', 'booked'].includes(p.state) && !this.jobs.has(p.id), 'Invitations already went out. Ask for a change instead.', 409);
+    assert(userId !== id && p.participants.includes(userId), 'Choose someone in this plan.');
+    assert(p.participants.length > 2, 'That would leave only you. Decline the plan instead.');
+    p.participants = p.participants.filter(x => x !== userId); delete p.overrides[userId]; delete p.rsvps[userId];
+    // Fewer people can only make the plan easier to fit, so no new negotiation; the revision changes so a stale approve fails.
+    p.revision++; p.history.push({ text: `${this.user(id).name} removed ${this.user(userId).name}`, at: new Date().toISOString() });
+    this.store.save(); return this.planView(p, id);
+  }
+  /** Friends the host might want to add: free at that time (by their own agent's check, reported only as the day) and with
+   *  something public pointing at the plan (they rated or saved the place, or rate that kind of place highly). */
+  suggestedInvitees(id: string, p: Plan) {
+    if (p.hostId !== id || p.invitedOnce || p.state !== 'awaiting_approval') return [];
+    const day = dayOf(p.option.date).slice(0, 3), place = p.option.place;
+    return this.user(id).friends.map(f => this.d.users[f]).filter(u => isLive(u) && !p.participants.includes(u.id) && !this.blocked(id, u.id)).flatMap(u => {
+      const verdict = evaluatePrivate(this.context(u.id), p.option, null, []);
+      if (verdict.codes.includes('schedule')) return [];
+      const rated = this.d.reviews.find(r => r.userId === u.id && r.placeId === place.id && r.rating >= 7);
+      const likes = this.d.reviews.filter(r => r.userId === u.id && r.rating >= 7 && this.d.places[r.placeId]?.category === place.category).length;
+      const why = rated ? `rated it ${rated.rating.toFixed(1)}` : u.saved.includes(place.id) ? 'saved this spot' : likes >= 2 ? `likes ${place.category.toLowerCase()}s` : null;
+      return why ? [{ user: publicUser(u), reason: `Free ${day} · ${why}` }] : [];
+    }).slice(0, 3);
+  }
+
+  /** Someone not on Disco: the host's own phone texts them a link, and they reply on a small web page. No phone number
+   *  is stored, only the name the host typed. */
+  addGuest(id: string, planId: string, name: unknown) {
+    const p = this.planFor(id, planId, true);
+    assert(!['cancelled', 'booked'].includes(p.state), 'This plan is over.');
+    const label = clean(name, 40).replace(/[<>]/g, '');
+    assert(label.length >= 1, 'Add their name so you know who replied.');
+    const guests = p.guests ||= [];
+    assert(guests.length < 8, 'That’s the most guests one plan can hold.');
+    const guest: Guest = { id: uid(), name: label, token: randomBytes(18).toString('base64url'), rsvp: 'pending' };
+    guests.push(guest); this.store.save();
+    return { guest: { id: guest.id, name: guest.name, rsvp: guest.rsvp }, token: guest.token };
+  }
+  removeGuest(id: string, planId: string, guestId: string) {
+    const p = this.planFor(id, planId, true);
+    p.guests = (p.guests || []).filter(g => g.id !== guestId); this.store.save(); return { ok: true };
+  }
+  /** The public RSVP page's view of a plan: only what an invite says (host's first name, what, when, where). */
+  guestView(token: string) {
+    const p = this.d.plans.find(x => (x.guests || []).some(g => g.token === token));
+    if (!p) return null;
+    const g = p.guests!.find(x => x.token === token)!;
+    return { host: firstName(this.user(p.hostId)), title: p.title, date: p.option.date, time: p.option.time, place: p.option.place.name, area: p.option.place.area, address: p.option.place.address,
+      others: p.participants.length - 1, sent: p.invitedOnce && this.approvedCurrent(p), open: !['cancelled'].includes(p.state), rsvp: g.rsvp, name: g.name };
+  }
+  guestRsvp(token: string, response: string) {
+    const p = this.d.plans.find(x => (x.guests || []).some(g => g.token === token));
+    assert(p, 'This invitation link isn’t valid.', 404);
+    assert(['in', 'out'].includes(response), 'Choose a reply.');
+    assert(p.invitedOnce && this.approvedCurrent(p) && p.state !== 'cancelled', 'This plan isn’t open for replies right now.', 409);
+    const g = p.guests!.find(x => x.token === token)!;
+    g.rsvp = response as 'in' | 'out'; g.at = new Date().toISOString();
+    p.history.push({ text: `${g.name} (by link) ${response === 'in' ? 'is in' : 'can’t make it'}`, at: g.at });
+    this.addChat(p.hostId, 'agent', `${g.name} replied by link: ${response === 'in' ? 'they’re in' : 'they can’t make it'}.`, { planId: p.id });
+    this.store.save(); return { ok: true };
+  }
+  /** This person's other plans that overlap this one (sent, confirmed, or waiting on them). Shown as a conflict flag. */
+  conflictsFor(id: string, p: Plan) {
+    const from = minutes(p.option.time), until = from + (p.option.activity ? 120 : 60);
+    return this.d.plans.filter(o => o.id !== p.id && o.participants.includes(id) && !['cancelled'].includes(o.state) && (o.hostId === id || o.invitedOnce) && o.rsvps[id] !== 'out'
+      && o.option.date === p.option.date && minutes(o.option.time) < until && from < minutes(o.option.time) + (o.option.activity ? 120 : 60)).map(o => ({ id: o.id, title: o.title, state: o.state }));
+  }
   memory(id: string, input: Input) {
     const u = this.user(id);
     assert(['save', 'skip', 'forget'].includes(input.action), 'Choose a valid memory action.');

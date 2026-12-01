@@ -3,6 +3,7 @@
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Authenticate } from './auth.ts';
 import type { TasteService } from './taste/service.ts';
+import type { CalendarService } from './calendar/service.ts';
 import { Engine, AppError, assert, clean, validDate, validTime } from './engine/engine.ts';
 import { providerStatus } from './engine/providers.ts';
 import type { Plan, Store, StoredImage } from './engine/types.ts';
@@ -30,7 +31,7 @@ async function body(req: IncomingMessage, max = 24000): Promise<Record<string, a
   assert(value !== null && typeof value === 'object' && !Array.isArray(value), 'Send a JSON object.');
   return value as Record<string, any>;
 }
-function calendar(p: Plan) {
+function icsFile(p: Plan) {
   const escape = (s: string) => String(s).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
   const date = p.option.date.replaceAll('-', ''), time = p.option.time.replace(':', '');
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Disco//Friends//EN', 'BEGIN:VEVENT', `UID:${p.id}@disco.local`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`, `DTSTART;TZID=America/New_York:${date}T${time}00`, `DURATION:PT${p.option.activity ? 2 : 1}H`, `SUMMARY:${escape(p.title)}`, `LOCATION:${escape(p.option.place.name + ', ' + p.option.place.address)}`, `DESCRIPTION:${escape('Disco plan. No restaurant reservation has been made.' + (p.option.activity ? ' Second stop: ' + p.option.activity.name + '. Verify travel time before attending.' : ''))}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
@@ -44,12 +45,37 @@ function rateLimiter(max: number, windowMs: number) {
     return ++w.count <= max;
   };
 }
+const publicUrl = () => (process.env.PUBLIC_URL || `http://127.0.0.1:${process.env.PORT || 3000}`).replace(/\/$/, '');
+async function readText(req: IncomingMessage, max: number) { let t = ''; for await (const c of req) { t += c; if (t.length > max) throw new AppError('Request too large.', 413); } return t; }
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+function page(res: ServerResponse, html: string) {
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'", 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' });
+  res.end(html);
+}
+/** The guest RSVP page: what the invite says, and two buttons. No scripts, no tracking, nothing about anyone else. */
+function rsvpHtml(v: ReturnType<Engine['guestView']>, token: string) {
+  const shell = (body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Disco invitation</title>
+<style>body{margin:0;background:#FFFDF7;color:#1D1A2F;font:16px/1.45 -apple-system,system-ui,sans-serif}main{max-width:420px;margin:0 auto;padding:32px 20px}
+.card{border:2px solid #1D1A2F;border-radius:16px;background:#fff;box-shadow:4px 4px 0 #1D1A2F;padding:18px}h1{font-size:26px;line-height:1.15;margin:0 0 8px}p{margin:6px 0;color:#4A4558}
+.row{display:flex;gap:10px;margin-top:18px}button{flex:1;height:50px;border:2px solid #1D1A2F;border-radius:14px;font:700 17px system-ui;background:#fff;color:#1D1A2F}button.in{background:#B79CFF;box-shadow:3px 3px 0 #1D1A2F}
+.note{font-size:13px;margin-top:18px;color:#5E5873}</style></head><body><main>${body}</main></body></html>`;
+  if (!v) return shell('<div class="card"><h1>This link isn’t valid</h1><p>Ask whoever sent it for a new one.</p></div>');
+  const when = new Date(`${v.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const [h, m] = v.time.split(':').map(Number), clock = `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'pm' : 'am'}`;
+  const status = !v.open ? '<p><b>This plan was cancelled.</b></p>' : !v.sent ? '<p><b>This plan hasn’t been sent yet.</b> Check back once it is.</p>'
+    : v.rsvp === 'in' ? '<p><b>You’re in.</b> You can change your answer below.</p>' : v.rsvp === 'out' ? '<p><b>You said you can’t make it.</b> You can change your answer below.</p>' : '';
+  const buttons = v.open && v.sent ? `<form method="post" action="/rsvp/${esc(token)}" class="row"><button class="in" name="r" value="in">I’m in</button><button name="r" value="out">Can’t make it</button></form>` : '';
+  return shell(`<div class="card"><p>Hi ${esc(v.name)}, ${esc(v.host)} invited you${v.others ? ` and ${v.others} other${v.others === 1 ? '' : 's'}` : ''}:</p><h1>${esc(v.title)}</h1>
+<p>${esc(when)} at ${esc(clock)}</p><p>${esc(v.place)}${v.area ? `, ${esc(v.area)}` : ''}</p>${status}${buttons}
+<p class="note">Sent with Disco. Your reply goes only to ${esc(v.host)}.</p></div>`);
+}
 type MediaStore = Store & { loadMedia?: (kind: 'avatar' | 'review_photo', id: string) => Promise<StoredImage | null> };
 const sendImage = (res: ServerResponse, image: StoredImage, cache: string) => { res.writeHead(200, { 'content-type': image.type, 'content-length': image.data.length, 'cache-control': cache }); res.end(image.data); };
 
-export function createApp({ store, engine = new Engine(store), authenticate, taste }: { store: MediaStore; engine?: Engine; authenticate: Authenticate; taste?: TasteService }) {
+export function createApp({ store, engine = new Engine(store), authenticate, taste, calendar }: { store: MediaStore; engine?: Engine; authenticate: Authenticate; taste?: TasteService; calendar?: CalendarService }) {
   const factsLimit = rateLimiter(10, 60_000), mediaLimit = rateLimiter(60, 60_000), avatarLimit = rateLimiter(10, 60_000), socialLimit = rateLimiter(30, 60_000), streams = new Map<string, number>();
   const modelCalls = limiter(20, 60_000), writes = limiter(120, 60_000);
+  const rsvpPage = limiter(60, 60_000), guestAdds = limiter(30, 24 * 3600_000);
   const tasteImports = limiter(10, 24 * 3600_000), tasteShares = limiter(100, 24 * 3600_000), tasteCalls = limiter(30, 60_000);
   const server = http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer');
@@ -57,6 +83,16 @@ export function createApp({ store, engine = new Engine(store), authenticate, tas
     try {
       assert(allowedHosts().has(String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '')), 'Unrecognized host.', 421);
       const url = new URL(req.url || '/', `http://${req.headers.host}`);
+      // The one web page: a guest who isn't on Disco replies to an invitation by link.
+      if (url.pathname.startsWith('/rsvp/')) {
+        assert(rsvpPage.hit(String(req.socket.remoteAddress)), 'Too many requests. Try again in a minute.', 429);
+        const token = url.pathname.slice(6);
+        if (req.method === 'POST') {
+          const form = new URLSearchParams((await readText(req, 2000)));
+          try { engine.guestRsvp(token, String(form.get('r'))); } catch (e) { if (!(e instanceof AppError)) throw e; }
+        } else assert(req.method === 'GET', 'Method not allowed.', 405);
+        return page(res, rsvpHtml(engine.guestView(token), token));
+      }
       assert(url.pathname.startsWith('/api/'), 'Not found.', 404);
       const origin = req.headers.origin, extraOrigin = !!origin && allowedOrigins().has(origin);
       if (extraOrigin) { res.setHeader('Access-Control-Allow-Origin', origin!); res.setHeader('Vary', 'Origin'); }
@@ -77,6 +113,14 @@ export function createApp({ store, engine = new Engine(store), authenticate, tas
         if (store.loadMedia && engine.d.users[id]?.avatarVersion) await store.loadMedia('avatar', id);
         const avatar = store.avatar(id); assert(avatar, 'Not found.', 404);
         return sendImage(res, avatar, 'public, max-age=31536000, immutable');
+      }
+      if (calendar && url.pathname === '/api/calendar/google/callback' && req.method === 'GET') {
+        const next = await calendar.googleCallback(url.searchParams.get('code'), url.searchParams.get('state'), url.searchParams.get('error'));
+        res.writeHead(302, { location: next, 'cache-control': 'no-store' }); res.end(); return;
+      }
+      // Google's change notifications: authenticated by the channel token we gave Google, not a session.
+      if (calendar && url.pathname === '/api/calendar/google/webhook' && req.method === 'POST') {
+        const ok = await calendar.webhook(req.headers); res.writeHead(ok ? 200 : 403); res.end(); return;
       }
       // Pinterest sends the browser back here without a session; the signed state names the person.
       if (url.pathname === '/api/taste/pinterest/callback' && req.method === 'GET' && taste) {
@@ -119,6 +163,8 @@ export function createApp({ store, engine = new Engine(store), authenticate, tas
         if (url.pathname === '/api/place-media') { assert(mediaLimit(id), 'Too many photo lookups. Try again in a minute.', 429); return json(res, 200, await engine.placeMedia(url.searchParams.get('id') || '')); }
         if (url.pathname === '/api/quickrate') return json(res, 200, engine.quickPicks(id));
         if (url.pathname === '/api/recommend') return json(res, 200, engine.recommend(id, url.searchParams.get('q') || 'restaurants'));
+        if (url.pathname === '/api/calendar/status') { assert(calendar, 'Not found.', 404); return json(res, 200, await calendar.status(id)); }
+        if (url.pathname === '/api/calendar/week') { assert(calendar, 'Not found.', 404); return json(res, 200, await calendar.week(id, url.searchParams.get('start'))); }
         if (url.pathname === '/api/taste') return json(res, 200, await taste!.view(id));
         if (url.pathname === '/api/taste/export') {
           const md = await taste!.exportMarkdown(id);
@@ -126,7 +172,7 @@ export function createApp({ store, engine = new Engine(store), authenticate, tas
         }
         if (url.pathname === '/api/calendar') {
           const p = engine.planFor(id, url.searchParams.get('id') || ''); assert(['confirmed', 'booked'].includes(p.state), 'Confirm the plan before adding it to your calendar.');
-          res.writeHead(200, { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'attachment; filename="disco-plan.ics"' }); res.end(calendar(p)); return;
+          res.writeHead(200, { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'attachment; filename="disco-plan.ics"' }); res.end(icsFile(p)); return;
         }
       }
       assert(req.method === 'POST', 'Not found.', 404);
@@ -135,7 +181,8 @@ export function createApp({ store, engine = new Engine(store), authenticate, tas
       if (['/api/friends', '/api/friends/remove', '/api/block', '/api/unblock', '/api/report'].includes(url.pathname)) assert(socialLimit(id), 'Too many changes at once. Try again in a minute.', 429);
       if (url.pathname === '/api/taste/letterboxd/import' || url.pathname === '/api/taste/letterboxd') assert(tasteImports.hit(id), 'That’s a lot of imports for one day. Try again tomorrow.', 429);
       if (url.pathname === '/api/taste/share') assert(tasteShares.hit(id), 'That’s a lot of shares for one day. Try again tomorrow.', 429);
-      const limit = url.pathname === '/api/taste/letterboxd/import' ? 2_200_000 : url.pathname === '/api/review-photo' ? 600_000 : upload ? 300_000 : 24000;
+      if (url.pathname === '/api/plans/guest') assert(guestAdds.hit(id), 'That’s a lot of guests for one day. Try again tomorrow.', 429);
+      const limit = url.pathname === '/api/calendar/apple/busy' ? 400_000 : url.pathname === '/api/taste/letterboxd/import' ? 2_200_000 : url.pathname === '/api/review-photo' ? 600_000 : upload ? 300_000 : 24000;
       const input = await body(req, limit); let result: unknown = { ok: true };
       const target = typeof input.userId === 'string' ? input.userId : '';
       switch (url.pathname) {
@@ -165,6 +212,12 @@ export function createApp({ store, engine = new Engine(store), authenticate, tas
         case '/api/unblock': result = engine.unblock(id, target); break;
         case '/api/report': result = engine.report(id, input); break;
         case '/api/companion': result = engine.setCompanion(id, input); break;
+        case '/api/calendar/google/start': assert(calendar, 'Not found.', 404); result = calendar.googleStart(id); break;
+        case '/api/calendar/apple/busy': assert(calendar, 'Not found.', 404); result = await calendar.uploadApple(id, input.events); break;
+        case '/api/calendar/disconnect': assert(calendar, 'Not found.', 404); result = await calendar.disconnect(id, input.provider); break;
+        case '/api/plans/invitee': result = input.add === true ? engine.addInvitee(id, input.planId, target) : engine.removeInvitee(id, input.planId, target); break;
+        case '/api/plans/guest': { const r = engine.addGuest(id, input.planId, input.name); result = { ...r, link: `${publicUrl()}/rsvp/${r.token}` }; break; }
+        case '/api/plans/guest/remove': result = engine.removeGuest(id, input.planId, String(input.guestId || '')); break;
         case '/api/taste/start': await taste!.ensureStarted(id); result = await taste!.view(id); break;
         case '/api/taste/edit': await taste!.edit(id, input.doc); result = await taste!.view(id); break;
         case '/api/taste/delete': result = await taste!.deleteAll(id); break;

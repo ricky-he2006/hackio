@@ -8,6 +8,8 @@ export interface Memory { id: string; text: string; patch: Partial<PrivateContex
 export interface PrivateContext {
   budget: number; dietary: string; preferences: string; interests: string;
   start: string; end: string; energy: Energy; days: Weekday[]; memories: Memory[];
+  /** Unanswered holds (proposals and invitations) expire after this many hours. 6–168, default 48. */
+  holdExpiryHours?: number;
 }
 export interface BusyBlock { id: string; date: string; start: string; end: string; title: string }
 export interface ProactiveSettings {
@@ -72,7 +74,12 @@ export interface Plan {
   mode: string; query: string; issue?: string | null; changeBy?: string | null;
   booking?: { reference: string; simulated: boolean; note: string } | null;
   suggestions?: Suggestion[]; suggestionsFor?: number;
+  /** When an unapproved proposal lapses (host's hold expiry setting). */
+  proposalExpiresAt?: string;
+  /** People the host invited who aren't on Disco. They RSVP on a web page by link; their constraints aren't checked. */
+  guests?: Guest[];
 }
+export interface Guest { id: string; name: string; token: string; rsvp: 'pending' | 'in' | 'out'; at?: string }
 
 export interface Block { by: string; target: string; at: string }
 export type ReportTarget = 'take' | 'photo' | 'username' | 'companion_name' | 'comment';
