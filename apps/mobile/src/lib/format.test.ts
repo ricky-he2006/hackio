@@ -1,6 +1,6 @@
 import { expect, test } from '@jest/globals';
 import type { Plan } from '@/api/types';
-import { ago, dparts, group, hoursLabel, names, planRoute, shortGap, sortedItems, status, stops, t12, typeTag } from './format';
+import { ago, canPlan, dparts, group, hoursLabel, names, planRoute, shortGap, sortedItems, status, stops, t12, typeTag } from './format';
 import { font } from '@/theme';
 
 const place = (category: string, extra = {}) => ({ id: 'p', name: 'Spot', category, ...extra });
@@ -43,4 +43,11 @@ test('display fonts pick the optical-size instance nearest the text size', () =>
   expect(font('display', 800, 30)).toEqual({ fontFamily: 'Bricolage-800-30' });
   expect(font('display', 700, 19)).toEqual({ fontFamily: 'Bricolage-700-18' });
   expect(font('body', 650)).toEqual({ fontFamily: 'Hanken-600' });
+});
+
+test('only real (non-fictional) friends can be planned with', () => {
+  expect(canPlan({ fictional: false })).toBe(true);
+  expect(canPlan({})).toBe(true);
+  expect(canPlan({ fictional: true })).toBe(false);
+  expect(canPlan(undefined)).toBe(false);
 });

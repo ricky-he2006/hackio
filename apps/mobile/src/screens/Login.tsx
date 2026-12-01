@@ -1,30 +1,31 @@
-/** Login (prepared demo accounts). Replaced by Sign in with Apple / Google in Phase 2. */
+/** Sign in: Apple (native button, as Apple requires) and Google, plus email sign-in for the seeded demo accounts in
+ *  development builds. Same layout and type as the original login screen. */
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { request } from '@/api/client';
-import type { User } from '@/api/types';
+import { appleAvailable, authConfigured, DEV_EMAIL_LOGIN, signInWithApple, signInWithEmail, signInWithGoogle } from '@/api/auth';
 import { Ball, Content, Input, Labeled, Screen, TogglePill } from '@/components/chrome';
-import { Av, Btn, Card, Row, T } from '@/components/ui';
-import { colorOf, MAIN_IDS } from '@/lib/format';
+import { Btn, Card, DividerOr, Row, T } from '@/components/ui';
 import { store } from '@/store';
-import { colors, font, type } from '@/theme';
+import { colors, font, radii, type } from '@/theme';
+
+const DEMO = ['Ricky', 'Aditya', 'Arnav', 'Daniel'];
+const BUTTON_H = 54; // Apple's button and ours, stacked, share one height.
 
 export default function LoginScreen() {
-  const [accounts, setAccounts] = useState<User[]>([]);
-  const [defaultPassword, setDefaultPassword] = useState(false);
-  const [username, setUsername] = useState<string>('');
-  const [password, setPassword] = useState('');
+  const [apple, setApple] = useState(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    Promise.all([request<User[]>(null, '/accounts'), request<{ defaultPassword?: boolean }>(null, '/health')])
-      .then(([a, h]) => { setAccounts(a); setDefaultPassword(!!h.defaultPassword); setUsername(u => u || a.find(x => MAIN_IDS.includes(x.id))?.id || a[0]?.id || ''); })
-      .catch(e => store.showToast(e.message));
-  }, []);
-  const submit = async () => {
-    if (!password) return;
+  const [demo, setDemo] = useState(DEMO[0]);
+  const [password, setPassword] = useState('');
+  useEffect(() => { appleAvailable().then(setApple).catch(() => setApple(false)); }, []);
+
+  const run = (fn: () => Promise<unknown>) => async () => {
+    if (busy) return;
     setBusy(true);
-    try { await store.login(username, password); } catch (e: any) { store.showToast(e.message); } finally { setBusy(false); }
+    try { await fn(); } catch (e: any) { store.showToast(e?.message || 'Sign-in didn’t work. Try again.'); } finally { setBusy(false); }
   };
+  const demoSignIn = run(async () => { if (password) await signInWithEmail(`${demo.toLowerCase()}@demo.disco.invalid`, password); });
+
   return (
     <Screen>
       <Content gap={22} contentStyle={{ paddingTop: 40, paddingBottom: 24 }}>
@@ -40,26 +41,39 @@ export default function LoginScreen() {
         </Row>
         <T accessibilityRole="header" style={[type.title, type.t30]}>Your friends’ picks, turned into plans.</T>
         <T style={[type.body15, { color: colors.muted }]}>Ask for anything your friends vouch for. Pick your people, and your agents work out the rest.</T>
-        <Card radius={16} pad="pad16" sh={4} gap={16}>
-          <View style={{ gap: 8 }}>
-            <T style={type.eyebrow}>Who are you?</T>
-            <Row wrap gap={8}>
-              {accounts.map(u => (
-                <TogglePill key={u.id} on={username === u.id} onPress={() => setUsername(u.id)} label={u.name}>
-                  <Av user={u} size={28} bg={colorOf(u)} />
-                  {u.name}
-                </TogglePill>
-              ))}
-            </Row>
-          </View>
-          <Labeled label="Password">
-            <Input secureTextEntry autoComplete="current-password" placeholder="Enter your password" value={password} onChangeText={setPassword} onSubmitEditing={submit} returnKeyType="go" />
-          </Labeled>
-          <Btn variant="primary" size="lg" onPress={submit} disabled={busy || !username}>Let’s go</Btn>
+        <Card radius={16} pad="pad16" sh={4} gap={12}>
+          <T style={type.eyebrow}>Sign in</T>
+          {!authConfigured ? (
+            <T style={[type.body14, { color: colors.muted }]}>Sign-in isn’t set up in this build. Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (see .env.example).</T>
+          ) : (
+            <>
+              {apple ? (
+                <AppleAuthentication.AppleAuthenticationButton
+                  buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+                  buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+                  cornerRadius={radii.r12}
+                  style={{ height: BUTTON_H, width: '100%', opacity: busy ? 0.6 : 1 }}
+                  onPress={run(signInWithApple)}
+                />
+              ) : null}
+              <Btn size="lg" shadow disabled={busy} onPress={run(signInWithGoogle)}>Continue with Google</Btn>
+            </>
+          )}
+          {DEV_EMAIL_LOGIN && authConfigured ? (
+            <>
+              <DividerOr label="Development" />
+              <T style={[type.meta, { color: colors.muted }]}>Seeded demo accounts. This section never appears in a release build.</T>
+              <Row wrap gap={8}>
+                {DEMO.map(name => <TogglePill key={name} on={demo === name} onPress={() => setDemo(name)} label={name}>{name}</TogglePill>)}
+              </Row>
+              <Labeled label="Demo password">
+                <Input secureTextEntry autoComplete="off" placeholder="DEMO_PASSWORD from your .env" value={password} onChangeText={setPassword} onSubmitEditing={demoSignIn} returnKeyType="go" />
+              </Labeled>
+              <Btn variant="primary" size="lg" disabled={busy || !password} onPress={demoSignIn}>Sign in as {demo}</Btn>
+            </>
+          ) : null}
         </Card>
-        <T style={[type.meta, { textAlign: 'center' }]}>
-          Prepared demo accounts{defaultPassword ? <> · Password: <T style={[type.meta, font('body', 700)]}>disco2026</T></> : ' · Ask your team for the password'}
-        </T>
+        <T style={[type.meta, { textAlign: 'center' }]}>Friends see only what you share. Your budget, schedule, and notes stay with your agent.</T>
       </Content>
     </Screen>
   );

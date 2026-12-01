@@ -1,26 +1,10 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
 import { fetch as expoFetch } from 'expo/fetch';
 
-/** The existing Node server (Phase 1). Override with EXPO_PUBLIC_API_URL, e.g. a LAN IP for a physical phone. */
-export const API_URL: string = (process.env.EXPO_PUBLIC_API_URL || (Constants.expoConfig?.extra?.apiUrl as string) || 'http://127.0.0.1:3000').replace(/\/$/, '');
+/** The Disco API (server/). Override with EXPO_PUBLIC_API_URL, e.g. a LAN IP for a physical phone. */
+export const API_URL: string = (process.env.EXPO_PUBLIC_API_URL || (Constants.expoConfig?.extra?.apiUrl as string) || 'http://127.0.0.1:3001').replace(/\/$/, '');
 export const absolute = (path: string) => (/^https?:/i.test(path) ? path : API_URL + path);
-
-const TOKEN_KEY = 'disco-session';
-export const tokenStore = {
-  async get(): Promise<string | null> {
-    if (Platform.OS === 'web') { try { return globalThis.sessionStorage?.getItem(TOKEN_KEY) ?? null; } catch { return null; } }
-    return SecureStore.getItemAsync(TOKEN_KEY);
-  },
-  async set(value: string | null) {
-    if (Platform.OS === 'web') {
-      try { if (value) globalThis.sessionStorage?.setItem(TOKEN_KEY, value); else globalThis.sessionStorage?.removeItem(TOKEN_KEY); } catch { /* private mode */ }
-      return;
-    }
-    if (value) await SecureStore.setItemAsync(TOKEN_KEY, value); else await SecureStore.deleteItemAsync(TOKEN_KEY);
-  },
-};
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }

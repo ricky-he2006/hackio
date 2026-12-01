@@ -1,6 +1,6 @@
 # Disco v1 — Status
 
-_Last updated: Nov 30, 2026 · end of Phase 1 (iOS verified)_
+_Last updated: Nov 30, 2026 · end of Phase 2_
 
 ## Done
 
@@ -26,6 +26,13 @@ Dev build compiled and run on the iPhone 18 Pro simulator (Xcode 27.2, iOS 27.2)
 
 To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root), then `cd apps/mobile && npm run ios`.
 
+### Phase 2: auth and backend
+- **Database:** Supabase Postgres (local stack via OrbStack + Supabase CLI). One migration creates every core table with RLS. App users can only read, through policies matching the visibility table in DECISIONS.md; every write goes through the API. Private context, per-plan private data, server caches and media have no read policy at all. 42 pgTAP checks run as real users (`supabase test db`).
+- **API (`server/`):** the engine and providers ported to strict TypeScript. `PgStore` loads the state at startup and writes only changed rows per save (round-trip tested against Postgres). Same routes as before, plus unfriend, block, unblock and report. Supabase sessions are verified against the project's signing keys (ES256 via JWKS). 118 tests: engine, HTTP, security, social, Postgres.
+- **Social safety:** block (silent; ends friendship and requests both ways; hides both people from each other), remove friend, and report takes, photos, comments and names. You can only report what you can see, and reports are rate-limited. Suggestions are friends of friends only.
+- **App:** signs in with Supabase. The session lives in the Keychain (chunked, since a session can exceed the Keychain's 2 KB limit), and the live stream reconnects on token refresh. New sign-in screen in the existing design. Friend profile "More" menu (report name, remove, block); long-press to report a take, photo or comment (also offered as a VoiceOver action); a Blocked list with Unblock in Settings.
+- **Verified on the iOS Simulator** against the local stack: demo sign-in, a plan negotiated and sent (state, RSVPs and both invitees' messages persisted), RLS through the REST API (the invitee sees the plan, an uninvited friend doesn't, private tables are empty, direct inserts get 403, anonymous reads get 401), block, the Blocked list, and unblock.
+
 ## Known differences from the web app (Phase 1)
 - **Place map:** the Google Maps embed (an iframe) is replaced by the OpenStreetMap snippet. The "Open in Google Maps" link remains.
 - **Dropdowns and time inputs:** `<select>` uses the iOS action sheet. Date and time fields use the native compact picker. Both look different from browser controls by necessity.
@@ -33,12 +40,17 @@ To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root
 - **Read notifications** are kept in memory only (the web used localStorage), so they reset on relaunch.
 - **Invite links** use the API host until a public web domain exists.
 
+## Not verified yet (Phase 2)
+- **Sign in with Apple and Google** are written but haven't run end to end: they need an Apple Developer team (`APPLE_TEAM_ID`, Services ID, key) and a Google OAuth client. Until then the Apple button is hidden and the Apple entitlement is left out of simulator builds (see `apps/mobile/app.config.ts`). Development builds sign in the four demo accounts by email.
+- **Account deletion** (required by the App Store for apps with sign-in) isn't built yet. Deleting the auth user cascades in the database, but the running API keeps it in memory until restart. Planned for Phase 7.
+- **Single API process:** the server owns writes (DECISIONS #5). Running two copies would make them overwrite each other.
+
 ## Stubbed or not started
-Phases 2–8 (auth, Supabase schema/RLS, companion, taste, calendar, habits/rewards, notifications/safety, polish) are not started.
+Phases 3–8 (companion, taste, calendar, habits/rewards, notifications/safety, polish) are not started.
 
 ## Manual setup needed (for later phases)
 - Xcode (above), and an Apple Developer account for Sign in with Apple, push, and the share extension.
-- A Supabase project, or Docker for a local Supabase stack. Docker isn't installed here.
+- A hosted Supabase project for anything beyond local development (local stack runs via OrbStack + Supabase CLI).
 - Google Cloud OAuth client (Sign-In + Calendar; app verification for calendar scopes).
 - Pinterest app with Standard access. Last.fm commercial approval (flagged off).
 - Inngest account, LLM provider keys, a hosted privacy policy.

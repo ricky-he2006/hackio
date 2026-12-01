@@ -1,11 +1,12 @@
-/** Settings: private agent context and proactive planning. */
+/** Settings: private agent context, proactive planning, blocked people. */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { sendChat } from '@/actions';
 import { CheckRowInput, Content, DateTimeField, Input, Labeled, Screen, Select, TextArea, Titlebar, TogglePill } from '@/components/chrome';
 import { ChevronIcon, LockIcon } from '@/components/icons';
-import { Btn, Card, Pill, Row, T } from '@/components/ui';
-import { cap, firstRaw } from '@/lib/format';
+import { Av, Btn, Card, Pill, Row, T } from '@/components/ui';
+import { unblock } from '@/lib/safety';
+import { cap, colorOf, firstRaw } from '@/lib/format';
 import { back, tab } from '@/nav';
 import { useStore, useAction, store } from '@/store';
 import { font, type } from '@/theme';
@@ -68,6 +69,19 @@ export default function SettingsScreen() {
           <Card pad="pad" gap={8}>
             <T style={type.body14}>Some preferences from chat apply to this conversation only.</T>
             <Pill onPress={act(async () => { await store.api('/temporary/clear', {}); await store.refresh(); store.showToast('Cleared.'); })}>Clear them</Pill>
+          </Card>
+        ) : null}
+        {S.blocked?.length ? (
+          <Card pad="pad" gap={10}>
+            <T style={type.eyebrow}>Blocked</T>
+            <T style={type.meta}>They can’t find you, invite you, or see your takes. They weren’t told.</T>
+            {S.blocked.map(u => (
+              <Row key={u.id} gap={10}>
+                <Av user={u} size={32} bg={colorOf(u)} />
+                <T style={[type.body15, font('body', 700), { flex: 1 }]}>{u.name}</T>
+                <Pill onPress={act(() => unblock(u))} accessibilityLabel={`Unblock ${u.name}`}>Unblock</Pill>
+              </Row>
+            ))}
           </Card>
         ) : null}
         <Row between>

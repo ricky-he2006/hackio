@@ -3,7 +3,8 @@
  * `pending` globals in public/app.js). A tiny external store so any screen can read and update it.
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
-import { ApiError, request, subscribe, tokenStore } from '@/api/client';
+import { ApiError, request, subscribe } from '@/api/client';
+import { currentToken, onSession, signOut } from '@/api/auth';
 import type { AppState, PlaceMedia } from '@/api/types';
 
 export interface Crew {
@@ -81,7 +82,7 @@ class Store {
     const token = this.snap.token;
     try { return await request<T>(token, path, data); }
     catch (error) {
-      if (error instanceof ApiError && error.status === 401 && path !== '/login' && this.snap.token === token) await this.logoutLocal();
+      if (error instanceof ApiError && error.status === 401 && this.snap.token === token) await this.logoutLocal();
       throw error;
     }
   };
@@ -93,11 +94,22 @@ class Store {
   };
 
   async boot() {
-    const token = await tokenStore.get();
+    // Supabase keeps the session fresh; every refresh or sign-in/out lands here.
+    onSession(session => { void this.adoptToken(session?.access_token ?? null); });
+    const token = await currentToken();
     this.snap = { ...this.snap, token };
     if (token) { await this.refresh(); if (this.snap.S) this.live(); }
     this.set({ ready: true });
   }
+  private adoptToken = async (token: string | null) => {
+    if (token === this.snap.token) return;
+    if (!token) { if (this.snap.token) await this.clearSession(); return; }
+    const first = !this.snap.token;
+    this.set({ token });
+    if (first) await this.refresh();
+    // The live stream authenticates with the token it opened with, so reopen it with the fresh one.
+    if (this.snap.S) this.live();
+  };
 
   refresh = async () => {
     const token = this.snap.token;
@@ -116,19 +128,17 @@ class Store {
     if (this.snap.token) this.unsubscribe = subscribe(this.snap.token, this.scheduleRefresh, () => { void this.logoutLocal(); });
   }
 
-  login = async (username: string, password: string) => {
-    const result = await request<{ token: string }>(null, '/login', { username, password });
-    await tokenStore.set(result.token);
-    this.snap = { ...this.snap, token: result.token };
-    await this.refresh();
-    this.live();
-  };
+  /** Sign out of Supabase and drop everything this session loaded. */
   logoutLocal = async () => {
+    await this.clearSession();
+    await signOut().catch(() => {});
+  };
+  private clearSession = async () => {
     this.refreshVersion++;
     this.unsubscribe?.();
     this.ui = freshUI();
     this.drafts = {};
-    await tokenStore.set(null);
+    this.media.clear();
     this.set({ token: null, S: null, pending: false });
   };
   setPending = (pending: boolean) => this.set({ pending });

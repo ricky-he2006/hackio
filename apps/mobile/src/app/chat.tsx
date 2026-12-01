@@ -6,7 +6,7 @@ import { latestByPlan, MatchCard, Message, ProactiveCard } from '@/components/bl
 import { Brandbar, Composer, Content, IconCircle, MeButton, Screen, TabBar } from '@/components/chrome';
 import { CommentIcon } from '@/components/icons';
 import { LabelPill, T, Thinking } from '@/components/ui';
-import { firstRaw, MAIN_IDS } from '@/lib/format';
+import { firstRaw, canPlan } from '@/lib/format';
 import { go } from '@/nav';
 import { useStore, useAction, store } from '@/store';
 import { type } from '@/theme';
@@ -22,7 +22,7 @@ export default function ChatScreen() {
   if (!S.me.onboarded && !store.ui.skipWelcome) return <WelcomeScreen />;
 
   const latest = latestByPlan(S.chat);
-  const friends = S.friends.filter(f => MAIN_IDS.includes(f.id)).slice(0, 2);
+  const friends = S.friends.filter(canPlan).slice(0, 2);
   const ideas = ['matcha near me, open saturdays, good for a first date', friends.length ? `plan something saturday night with ${friends.map(f => f.name.split(' ')[0].toLowerCase()).join(' and ')}. something fun, not too pricey` : '', 'what do you remember about me?'].filter(Boolean);
   const working = S.plans.some(p => p.isHost && p.state === 'negotiating');
   const send = act(async () => { const text = (store.drafts.message || '').trim(); if (text && !pending) await sendChat(text); });

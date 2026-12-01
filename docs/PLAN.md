@@ -77,11 +77,12 @@ The web app uses plain CSS, not Tailwind, so per the brief we **do not** use Nat
 - [x] Typecheck, lint, tests pass (server 128/128, mobile 4/4); CI job added
 
 ### Phase 2 — Auth + backend foundation
-- [ ] Supabase project / local stack; migrations for core tables
-- [ ] Sign in with Apple + Google
-- [ ] RLS for every table; RLS tests (pgTAP or SQL test script)
-- [ ] Friendships, blocks, reports
-- [ ] Port engine to `server/` (TypeScript), cut app over
+- [x] Local Supabase stack (OrbStack + CLI); core migration (`supabase/migrations/20261130000001_core.sql`)
+- [x] Sign in with Apple + Google: implemented (native Apple with nonce; Google via system browser, PKCE, sign-in scopes only). **Not tested end to end: needs an Apple Developer team and a Google OAuth client.** Dev builds sign in the demo accounts by email.
+- [x] RLS on every table, read-only policies, writes server-only; 42 pgTAP checks (`supabase/tests/database/rls.test.sql`)
+- [x] Friendships, blocks (silent, both ways), reports (only what you can see), friends-of-friends suggestions; app UI for each
+- [x] Engine ported to `server/` (strict TypeScript) on Postgres (`PgStore`); app cut over to Supabase sessions and the new API
+- [x] Verified on the iOS Simulator: sign-in, plan negotiation and invites persisted to Postgres, RLS checked through the REST API as invited and uninvited users, block and unblock
 
 ### Phase 3 — Companion + avatar
 - [ ] Onboarding step 1 (`Main` mock): species, color, name (default `BMO`)

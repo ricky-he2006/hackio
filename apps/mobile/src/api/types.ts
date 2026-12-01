@@ -49,7 +49,7 @@ export interface Review {
 export interface FeedReview extends Review {
   author: User;
   place: Place;
-  comments: { author: User; text: string }[];
+  comments: { id: string; author: User; text: string; at?: string }[];
 }
 export interface Option {
   date: string;
@@ -154,6 +154,8 @@ export interface AppState {
   threads?: Thread[];
   friends: Friend[];
   people: Person[];
+  /** People you blocked (never people who blocked you). */
+  blocked?: User[];
   requests: { from: string; fromUser: User; mutual: string[] }[];
   sent: string[];
   plans: Plan[];

@@ -1,6 +1,6 @@
 /** Actions shared by several screens, ported from the click/submit handlers in public/app.js. */
 import * as Location from 'expo-location';
-import { names, group, MAIN_IDS } from '@/lib/format';
+import { names, group, canPlan } from '@/lib/format';
 import { go, goThread, openPlan, replace, tab } from '@/nav';
 import { store } from '@/store';
 
@@ -65,7 +65,7 @@ export async function createPlan(body: Record<string, unknown>, replaceCurrent =
 export async function planMatch(placeId: string) {
   const S = store.get().S; if (!S) return;
   const m = S.matches.find(x => x.place.id === placeId); if (!m) return;
-  const friends = m.friends.filter(f => MAIN_IDS.includes(f.id)).map(f => f.id);
+  const friends = m.friends.filter(canPlan).map(f => f.id);
   const eat = group(m.place) === 'Eat & Drink';
   await createPlan({ title: `${m.place.name} with ${names(m.friends.filter(f => friends.includes(f.id)).map(f => f.name.split(' ')[0]))}`, friends, placeId: eat ? placeId : undefined, activityId: eat ? undefined : placeId, date: m.window?.date || S.defaultDate, time: m.window?.time || '19:00', allowance: 24, query: eat ? m.place.name : 'restaurants' });
 }

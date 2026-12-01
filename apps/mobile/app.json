@@ -68,13 +68,14 @@
       "expo-secure-store",
       "expo-sharing",
       "@react-native-community/datetimepicker",
-      "expo-splash-screen"
+      "expo-splash-screen",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true
     },
     "extra": {
-      "apiUrl": "http://127.0.0.1:3000"
+      "apiUrl": "http://127.0.0.1:3001"
     }
   }
 }

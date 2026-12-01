@@ -165,12 +165,16 @@ export interface CardProps {
   gap?: number;
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
+  /** Secondary action (report, etc.). Also offered to VoiceOver as a named action, since long-press is hidden. */
+  onLongPress?: () => void;
+  longPressLabel?: string;
   accessibilityLabel?: string;
 }
 const PAD: Record<NonNullable<CardProps['pad']>, ViewStyle> = { pad: { padding: 12 }, pad14: { paddingVertical: 12, paddingHorizontal: 14 }, pad16: { padding: 16 }, rowPad: { paddingVertical: 8, paddingHorizontal: 12 }, none: {} };
-export function Card({ children, pad = 'none', radius = 14, bg = colors.paper, sh, row, gap, style, onPress, accessibilityLabel }: CardProps) {
+export function Card({ children, pad = 'none', radius = 14, bg = colors.paper, sh, row, gap, style, onPress, onLongPress, longPressLabel, accessibilityLabel }: CardProps) {
   const s: StyleProp<ViewStyle> = [base.card, PAD[pad], { borderRadius: radius, backgroundColor: bg }, sh ? shadow(sh) : null, row ? { flexDirection: 'row', alignItems: 'center' } : null, gap != null ? { gap } : null, style];
-  if (onPress) return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => [s, pressed && { opacity: 0.9 }]}>{children}</Pressable>;
+  const a11y = onLongPress ? { accessibilityActions: [{ name: 'longpress', label: longPressLabel || 'More' }], onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => { if (e.nativeEvent.actionName === 'longpress') onLongPress(); } } : {};
+  if (onPress || onLongPress) return <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={accessibilityLabel} onPress={onPress} onLongPress={onLongPress} {...a11y} style={({ pressed }) => [s, pressed && !!onPress && { opacity: 0.9 }]}>{children}</Pressable>;
   return <View accessibilityLabel={accessibilityLabel} style={s}>{children}</View>;
 }
 
@@ -254,11 +258,11 @@ export const Eyebrow = ({ children, style }: { children: ReactNode; style?: Styl
 export const Issue = ({ children }: { children: ReactNode }) => <View style={base.issue}><T style={type.body14}>{children}</T></View>;
 export const Warn = ({ children }: { children: ReactNode }) => <T style={{ ...font('body', 600), fontSize: 12, lineHeight: 16, color: colors.orangeInk }}>{children}</T>;
 export const DashedTop = ({ children, gap = 8 }: { children: ReactNode; gap?: number }) => <View style={{ borderTopWidth: 2, borderStyle: 'dashed', borderColor: colors.ink, paddingTop: 12, gap }}>{children}</View>;
-export function DividerOr() {
+export function DividerOr({ label = 'or' }: { label?: string } = {}) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityElementsHidden>
       <View style={{ flex: 1, borderTopWidth: 2, borderStyle: 'dashed', borderColor: colors.ink, opacity: 0.35 }} />
-      <T style={{ ...font('body', 600), fontSize: 13, color: colors.muted }}>or</T>
+      <T style={{ ...font('body', 600), fontSize: 13, color: colors.muted }}>{label}</T>
       <View style={{ flex: 1, borderTopWidth: 2, borderStyle: 'dashed', borderColor: colors.ink, opacity: 0.35 }} />
     </View>
   );

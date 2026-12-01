@@ -4,7 +4,7 @@ import { startCrew } from '@/actions';
 import { AgentText, Bubble, useColor } from '@/components/blocks';
 import { Composer, Content, Screen, Titlebar } from '@/components/chrome';
 import { Av, Btn, Card, Chip, Col, Row, T, Thinking } from '@/components/ui';
-import { firstRaw, MAIN_IDS } from '@/lib/format';
+import { firstRaw, canPlan } from '@/lib/format';
 import { back } from '@/nav';
 import { store, useStore, useAction } from '@/store';
 import { font, type } from '@/theme';
@@ -28,7 +28,7 @@ export default function AdventureDraftScreen() {
   const color = useColor();
   if (!S) return null;
   const c = store.ui.crew, d = c.draft || {};
-  const friends = S.friends.filter(f => MAIN_IDS.includes(f.id) && f.id !== S.me.id);
+  const friends = S.friends.filter(f => canPlan(f) && f.id !== S.me.id);
   const selected = [...c.friends];
   return (
     <Screen>

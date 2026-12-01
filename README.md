@@ -24,19 +24,35 @@ In the demo toolbar, enter the password once and choose **Log in all four**. Eac
 
 Data persists in `data/disco.sqlite` between restarts. The database and `.env` are ignored by Git. Share source and `data/seed.json`; each teammate gets an independent database on first run. To start a separate rehearsal without changing your main database, set `DB_PATH=data/rehearsal.sqlite` before launching.
 
-## iOS app (in progress)
+## iOS app and v1 API (in progress)
 
-`apps/mobile` is the Expo (React Native) port, built toward the v1 plan in [docs/PLAN.md](docs/PLAN.md). Phase 1 talks to this same server.
+The v1 app lives in `apps/mobile` (Expo / React Native) and talks to the API in `server/` (TypeScript), which stores everything in Supabase Postgres with Row Level Security. Plan and status: [docs/PLAN.md](docs/PLAN.md), [docs/STATUS.md](docs/STATUS.md).
+
+Needs Node 22.18+, Docker (or OrbStack), the [Supabase CLI](https://supabase.com/docs/guides/local-development), and Xcode for the iOS build.
 
 ```sh
-ALLOWED_ORIGINS=http://localhost:8081 npm start     # API, plus the web preview origin
-cd apps/mobile && npm install
-npx expo run:ios                                     # dev build; needs Xcode
-npx expo start --web                                 # or preview in a browser at 390px width
-npm run check                                        # tsc + lint + jest
+supabase start                       # local Postgres, Auth, Studio; applies supabase/migrations
+supabase status -o env               # values for .env: API_URL, DB_URL, SECRET_KEY, PUBLISHABLE_KEY
+cp .env.example .env                 # set SUPABASE_URL, DATABASE_URL, SUPABASE_SECRET_KEY, DEMO_PASSWORD, PORT=3001
+
+cd server && npm install
+npm run seed                         # demo people, places, takes (local only; creates demo auth users)
+npm run dev                          # API on PORT (3001)
+
+cd ../apps/mobile && npm install
+# apps/mobile/.env.local (gitignored):
+#   EXPO_PUBLIC_API_URL=http://127.0.0.1:3001
+#   EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+#   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<PUBLISHABLE_KEY>
+#   EXPO_PUBLIC_DEV_EMAIL_LOGIN=1     # development only: sign in as the four demo accounts with DEMO_PASSWORD
+npm run ios                          # builds the dev client and opens the iOS Simulator
 ```
 
-Set `EXPO_PUBLIC_API_URL` to reach the server from a physical phone (e.g. your Mac's LAN IP). Status and known gaps: [docs/STATUS.md](docs/STATUS.md).
+Sign in with Apple needs an Apple Developer team: set `APPLE_TEAM_ID` when building, and configure the Apple provider in `supabase/config.jsonc` (see `.env.example`). Google needs an OAuth client configured the same way. Without them, development builds use the demo email sign-in.
+
+Checks: `supabase test db` (RLS), `cd server && npm run check` (set `TEST_DATABASE_URL` to include the Postgres round-trip tests), `cd apps/mobile && npm run check`.
+
+The original web app below still runs from the repo root (`npm start`) until the v1 cut-over is finished.
 
 ## Connect real models and web lookup
 

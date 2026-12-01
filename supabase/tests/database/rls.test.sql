@@ -1,5 +1,5 @@
 -- Row Level Security: each visibility rule in docs/DECISIONS.md, checked as real users.
--- Run with: supabase test db
+-- Run with: supabase test db. Works on an empty or a seeded database: fixtures use their own ids and roll back.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(42);
@@ -38,12 +38,12 @@ insert into public.plan_participants (plan_id, user_id, rsvp) values
   ('plan-sent', '00000000-0000-0000-0000-00000000000b', 'in'), ('plan-sent', '00000000-0000-0000-0000-00000000000a', 'pending');
 insert into public.plan_private (plan_id, data) values ('plan-sent', '{"overrides":{"secret":true}}');
 insert into public.chat_messages (id, user_id, role, text) values ('m-ana', '00000000-0000-0000-0000-00000000000a', 'user', 'hi'), ('m-ben', '00000000-0000-0000-0000-00000000000b', 'user', 'yo');
-insert into public.server_state (key, value) values ('opportunities', '[]');
+insert into public.server_state (key, value) values ('rls-test', '[]');
 insert into public.media (kind, id, type, data) values ('avatar', '00000000-0000-0000-0000-00000000000a', 'image/png', '\x89');
 
 -- The signup trigger made profiles and private contexts.
-select is((select count(*)::int from public.profiles), 4, 'signup trigger creates a profile per auth user');
-select is((select count(*)::int from public.private_context), 4, 'signup trigger creates a private context per auth user');
+select is((select count(*)::int from public.profiles where id::text like '00000000-0000-0000-0000-00000000000_'), 4, 'signup trigger creates a profile per auth user');
+select is((select count(*)::int from public.private_context where user_id::text like '00000000-0000-0000-0000-00000000000_'), 4, 'signup trigger creates a private context per auth user');
 
 create function pg_temp.act_as(u text) returns void language sql as $$
   select set_config('role', 'authenticated', true), set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);

@@ -3,8 +3,9 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Image, Linking, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { absolute } from '@/api/client';
 import type { ChatMessage, FeedReview, Match, Opportunity, Option, Place, Plan, Recommendation, User } from '@/api/types';
-import { planRoute, ago, colorOf, distance, dparts, firstRaw, group, hoursLabel, initials, lastEntry, meta, names, partOfDay, price, scoreText, shortGap, STATUS_TILT, status, statusLine, stops, t12, typeTag, WORDS, MAIN_IDS } from '@/lib/format';
+import { planRoute, ago, colorOf, distance, dparts, firstRaw, group, hoursLabel, initials, lastEntry, meta, names, partOfDay, price, scoreText, shortGap, STATUS_TILT, status, statusLine, stops, t12, typeTag, WORDS, canPlan } from '@/lib/format';
 import { goPlace, goPlan, goThread } from '@/nav';
+import { report } from '@/lib/safety';
 import { store, useStore } from '@/store';
 import { colors, font, quoteSizes, scoreColor, shadow, type } from '@/theme';
 import { Ball, Field, SendButton } from './chrome';
@@ -228,7 +229,7 @@ export function MatchCard({ m, onPlan, onDismiss }: { m: Match; onPlan: () => vo
   const nameOf = useNameOf(), color = useColor();
   if (!S) return null;
   const members = [S.me as User, ...m.friends], p = m.place, count = members.length;
-  const plannable = ['Eat & Drink', 'Places', 'Live Events'].includes(group(p)) && m.friends.some(f => MAIN_IDS.includes(f.id) && !f.fictional);
+  const plannable = ['Eat & Drink', 'Places', 'Live Events'].includes(group(p)) && m.friends.some(f => canPlan(f) && !f.fictional);
   const when = m.window ? `, and ${count > 2 ? 'everyone’s' : 'you’re both'} free ${dparts(m.window.date).long} ${partOfDay(m.window.time)}` : '';
   return (
     <Col gap={12}>
@@ -353,7 +354,7 @@ export function FeedCard({ r, onLike, onSave, onToggleComments, onComment }: { r
   const p = r.place, media = ['Music', 'Movies & TV', 'Books', 'Products'].includes(p.category), saved = S.me.saved.includes(p.id), liked = r.likes.includes(S.me.id), open = store.ui.comments.has(r.id);
   const key = 'c-' + r.id;
   return (
-    <Card pad="pad" sh={4} gap={10}>
+    <Card pad="pad" sh={4} gap={10} longPressLabel="Report" onLongPress={r.userId === S.me.id ? undefined : () => report(r.photo ? 'photo' : 'take', r.id, r.photo ? 'take and photo' : 'take')}>
       <Row gap={10}>
         <Av user={r.author} size={36} bg={color(r.author)} />
         <Grow>
@@ -370,7 +371,7 @@ export function FeedCard({ r, onLike, onSave, onToggleComments, onComment }: { r
       </Row>
       {open ? (
         <View style={{ gap: 8, borderTopWidth: 2, borderStyle: 'dashed', borderColor: colors.ink, paddingTop: 10 }}>
-          {r.comments.length ? r.comments.map((c, i) => <T key={i} style={{ fontSize: 14, lineHeight: 20 }}><T style={font('body', 700)}>{nameOf(c.author)}</T> {c.text}</T>) : <T style={type.meta}>No comments yet.</T>}
+          {r.comments.length ? r.comments.map(c => <T key={c.id} style={{ fontSize: 14, lineHeight: 20 }} onLongPress={c.author.id === S.me.id ? undefined : () => report('comment', c.id, 'comment')} accessibilityActions={c.author.id === S.me.id ? undefined : [{ name: 'longpress', label: 'Report' }]} onAccessibilityAction={() => report('comment', c.id, 'comment')}><T style={font('body', 700)}>{nameOf(c.author)}</T> {c.text}</T>) : <T style={type.meta}>No comments yet.</T>}
           <Row gap={8}>
             <Field paper style={{ height: 40 }} maxLength={300} placeholder="Add a comment" accessibilityLabel="Add a comment" value={store.drafts[key] || ''} onChangeText={t => { store.drafts[key] = t; store.bump(); }} />
             <SendButton size={40} label="Post comment" onPress={() => { const text = (store.drafts[key] || '').trim(); if (text) void onComment(text).then(() => { delete store.drafts[key]; store.bump(); }); }} />

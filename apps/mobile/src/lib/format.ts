@@ -2,7 +2,8 @@
 import type { Me, Option, Place, Plan, User } from '@/api/types';
 import { EXTRA, PALETTE, colors } from '@/theme';
 
-export const MAIN_IDS = ['ricky', 'aditya', 'arnav', 'daniel'];
+/** Friends who use Disco and can be planned with. Seeded demo people are fictional: they vouch for places only. */
+export const canPlan = (u: { fictional?: boolean } | undefined) => !!u && !u.fictional;
 
 export function colorOf(u: User | null | undefined, me?: User | null): string {
   if (!u) return '#D9C8FF';

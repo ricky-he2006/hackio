@@ -5,7 +5,7 @@ import { useColor } from '@/components/blocks';
 import { Content, IconCircle, Screen, Search, TabBar, TitleWithCount, Titlebar, type TabName } from '@/components/chrome';
 import { PlusIcon, XIcon } from '@/components/icons';
 import { Av, Card, Pill, Row, Sticker, T } from '@/components/ui';
-import { MAIN_IDS, names } from '@/lib/format';
+import { canPlan, names } from '@/lib/format';
 import { go } from '@/nav';
 import { useStore, useAction, store } from '@/store';
 import { font, type } from '@/theme';
@@ -46,7 +46,7 @@ export default function FriendsScreen() {
                   <T style={type.meta12}>{u.ratings} rating{u.ratings === 1 ? '' : 's'} · {u.adventures} adventure{u.adventures === 1 ? '' : 's'} together{u.fictional ? ' · demo person' : ''}</T>
                 </View>
               </Pressable>
-              {MAIN_IDS.includes(u.id) ? <Pill onPress={() => openCrew({ friends: [u.id] })}>Plan</Pill> : null}
+              {canPlan(u) ? <Pill onPress={() => openCrew({ friends: [u.id] })}>Plan</Pill> : null}
             </Card>
           )) : <T style={type.meta}>No friends match that.</T>}
         </View>
