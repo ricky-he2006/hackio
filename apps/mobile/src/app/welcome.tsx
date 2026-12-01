@@ -1,23 +1,21 @@
-/** Screen 15 · Welcome: "First, show us your taste." (Replaced by the TasteConnect mock in Phase 4.) */
-import type { ReactNode } from 'react';
+/** Onboarding step 2: "First, show us your taste." (docs/mocks/TasteConnect.dc.html). Letterboxd, Pinterest, and
+ *  Share to <companion> are real connections; "Rate 10 Columbus spots" stays as the fallback. */
+import { router } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Ball, Content, Screen } from '@/components/chrome';
-import { CheckIcon, MusicIcon, PinIcon, PlayIcon } from '@/components/icons';
-import { Btn, Card, DividerOr, Row, Sticker, T } from '@/components/ui';
+import { Content, Screen } from '@/components/chrome';
+import { CompanionSays, SourceRows } from '@/components/taste';
+import { T } from '@/components/ui';
+import { companionName, loadTaste, type TasteView } from '@/lib/taste';
 import { go } from '@/nav';
 import { useStore, useAction, store } from '@/store';
-import { colors, font, shadow, type } from '@/theme';
+import { colors, font } from '@/theme';
 
-const IMPORTS: [string, string, string, string, ReactNode][] = [
-  ['music', 'Music you listen to', 'Connect your music app', '#B79CFF', <MusicIcon key="m" />],
-  ['places', 'Places you’ve saved', 'Import saved spots from your maps app', '#FF6F59', <PinIcon key="p" />],
-  ['shows', 'Movies and shows', 'Connect your streaming app', '#FFD666', <PlayIcon key="s" />],
-];
-
+/** Onboarding progress dashes (Main / TasteConnect mocks): 5px tall, filled or 2px outlined. */
 export function Progress({ on, total = 4 }: { on: number; total?: number }) {
   return (
     <View style={{ flexDirection: 'row', gap: 6, flexShrink: 0 }} accessibilityElementsHidden>
-      {Array.from({ length: total }, (_, i) => <View key={i} style={[{ flex: 1, height: 6, borderRadius: 999 }, i < on ? { backgroundColor: colors.ink } : { borderWidth: 1.5, borderColor: colors.ink }]} />)}
+      {Array.from({ length: total }, (_, i) => <View key={i} style={[{ flex: 1, height: 5, borderRadius: 99 }, i < on ? { backgroundColor: colors.ink } : { borderWidth: 2, borderColor: colors.ink }]} />)}
     </View>
   );
 }
@@ -25,47 +23,47 @@ export function Progress({ on, total = 4 }: { on: number; total?: number }) {
 export default function WelcomeScreen() {
   useStore();
   const act = useAction();
+  const [view, setView] = useState<TasteView | null>(null);
+  const refresh = useCallback(() => { loadTaste().then(setView).catch(() => {}); }, []);
+  useEffect(refresh, [refresh]);
+  const name = companionName();
+  const finish = act(async () => {
+    await store.api('/taste/start', {});
+    await store.api('/onboard', { answers: [] });
+    await store.refresh();
+    router.replace('/chat');
+    router.push('/addfriends?onboarding=1');
+  });
   return (
-    <Screen>
-      <Content gap={22} contentStyle={{ paddingTop: 40, paddingBottom: 24, flexGrow: 1 }}>
+    <Screen bg={colors.white}>
+      <Content gap={12} contentStyle={{ paddingTop: 36, paddingHorizontal: 16, paddingBottom: 18, flexGrow: 1 }}>
         <Progress on={2} />
-        <View>
-          <Row gap={12}>
-            <Ball size={66} />
-            <View>
-              <T style={[type.wordmark, { ...font('display', 800, 44), fontSize: 44, lineHeight: 46 }]}>Disco</T>
-              <T style={[type.eyebrow, { color: colors.muted, letterSpacing: 0.96, marginTop: 6 }]}>Stress less, party more</T>
-            </View>
-          </Row>
-          <T accessibilityRole="header" style={[type.title, type.t30, { marginTop: 14 }]}>First, show us your taste.</T>
-          <T style={[type.body15, { color: colors.muted, marginTop: 8 }]}>Bring in what you already love so your friends’ picks make sense on day one. Takes about a minute.</T>
+        <CompanionSays size={64}>Show me what you’re into and I’ll find stuff your friends vouch for. <T style={font('body', 700)}>— {name}</T></CompanionSays>
+        <T accessibilityRole="header" style={{ ...font('display', 800, 32), fontSize: 32, lineHeight: 34, letterSpacing: -0.64 }}>First, show us your taste.</T>
+        <T style={{ fontSize: 15, lineHeight: 21, color: colors.muted }}>Connect what you already use. {name} checks back every couple of weeks, so your taste stays current.</T>
+        <SourceRows view={view} onChange={refresh} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityElementsHidden>
+          <View style={{ flex: 1, borderTopWidth: 2, borderStyle: 'dashed', borderColor: '#C8C4BC' }} />
+          <T style={{ fontSize: 14, color: colors.muted }}>or</T>
+          <View style={{ flex: 1, borderTopWidth: 2, borderStyle: 'dashed', borderColor: '#C8C4BC' }} />
         </View>
-        <View accessibilityLabel="Import" style={{ gap: 10 }}>
-          {IMPORTS.map(([key, title, sub, color, icon]) => {
-            const on = !!store.ui.imports[key];
-            return (
-              <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { store.ui.imports[key] = !on; store.bump(); }}
-                style={[{ height: 60, paddingHorizontal: 14, borderRadius: 14, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.paper, flexDirection: 'row', alignItems: 'center', gap: 12 }, on ? { backgroundColor: colors.lav1 } : shadow(3)]}>
-                <View style={{ width: 34, height: 34, borderRadius: 10, borderWidth: 2, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center', backgroundColor: color }}>{icon}</View>
-                <View style={{ flex: 1 }}>
-                  <T style={[type.body15, font('body', 700)]}>{title}</T>
-                  {on ? <T style={[type.meta12, font('body', 700), { color: colors.greenInk }]}>Demo connection · nothing imported</T> : <T style={type.meta12}>{sub}</T>}
-                </View>
-                {on ? <CheckIcon /> : <T style={{ ...font('body', 700), fontSize: 13 }}>Connect</T>}
-              </Pressable>
-            );
-          })}
-        </View>
-        <DividerOr />
-        <Card onPress={() => go('/quickrate')} gap={2} style={{ paddingVertical: 14, paddingHorizontal: 16 }}>
-          <Sticker text="1 min" tone="yellow" tilt={4} style={{ paddingHorizontal: 9 }} />
-          <T style={type.h18}>Rate 10 Columbus spots</T>
-          <T style={type.meta}>Quick taps: loved it, fine, or never been</T>
-        </Card>
-        <View style={{ gap: 10, marginTop: 'auto' }}>
-          <Btn variant="primary" size="lg" onPress={() => go('/quickrate')}>Continue</Btn>
-          <T style={[type.meta, { textAlign: 'center' }]}>Next: find your friends · <T accessibilityRole="link" style={[type.link, { fontSize: 13 }]} onPress={act(async () => { await store.api('/onboard', { answers: [] }); await store.refresh(); })}>Skip for now</T></T>
-        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Rate 10 Columbus spots, about 1 minute" onPress={() => go('/quickrate')}
+          style={{ position: 'relative', borderWidth: 2, borderColor: colors.ink, borderRadius: 14, backgroundColor: colors.paper, paddingVertical: 12, paddingHorizontal: 14, gap: 2 }}>
+          <View style={{ position: 'absolute', top: -12, right: 14, transform: [{ rotate: '4deg' }], backgroundColor: colors.yellow, borderWidth: 2, borderColor: colors.ink, borderRadius: 99, paddingVertical: 1, paddingHorizontal: 10 }}>
+            <T style={{ ...font('body', 800), fontSize: 12, lineHeight: 16 }}>1 MIN</T>
+          </View>
+          <T style={{ ...font('display', 700, 18), fontSize: 18, lineHeight: 23 }}>Rate 10 Columbus spots</T>
+          <T style={{ fontSize: 14, lineHeight: 19, color: colors.muted }}>Quick taps: loved it, fine, or never been</T>
+        </Pressable>
+        <View style={{ flex: 1, minHeight: 8 }} />
+        <Pressable accessibilityRole="button" onPress={finish}
+          style={({ pressed }) => [{ height: 54, borderWidth: 2, borderColor: colors.ink, borderRadius: 14, backgroundColor: colors.purple, boxShadow: `4px 4px 0px ${colors.ink}`, alignItems: 'center', justifyContent: 'center' },
+            pressed && { transform: [{ translateX: 2 }, { translateY: 2 }], boxShadow: `2px 2px 0px ${colors.ink}` }]}>
+          <T style={{ ...font('body', 700), fontSize: 18 }}>Continue</T>
+        </Pressable>
+        <T style={{ textAlign: 'center', fontSize: 14, lineHeight: 18, color: colors.muted }}>
+          Next: find your friends · <T accessibilityRole="link" style={{ ...font('body', 700), fontSize: 14, color: colors.ink, textDecorationLine: 'underline' }} onPress={act(async () => { await store.api('/onboard', { answers: [] }); await store.refresh(); })}>Skip for now</T>
+        </T>
       </Content>
     </Screen>
   );

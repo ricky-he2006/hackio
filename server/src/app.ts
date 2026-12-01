@@ -2,6 +2,7 @@
  *  signs in with Supabase Auth and sends its access token. */
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Authenticate } from './auth.ts';
+import type { TasteService } from './taste/service.ts';
 import { Engine, AppError, assert, clean, validDate, validTime } from './engine/engine.ts';
 import { providerStatus } from './engine/providers.ts';
 import type { Plan, Store, StoredImage } from './engine/types.ts';
@@ -46,9 +47,10 @@ function rateLimiter(max: number, windowMs: number) {
 type MediaStore = Store & { loadMedia?: (kind: 'avatar' | 'review_photo', id: string) => Promise<StoredImage | null> };
 const sendImage = (res: ServerResponse, image: StoredImage, cache: string) => { res.writeHead(200, { 'content-type': image.type, 'content-length': image.data.length, 'cache-control': cache }); res.end(image.data); };
 
-export function createApp({ store, engine = new Engine(store), authenticate }: { store: MediaStore; engine?: Engine; authenticate: Authenticate }) {
+export function createApp({ store, engine = new Engine(store), authenticate, taste }: { store: MediaStore; engine?: Engine; authenticate: Authenticate; taste?: TasteService }) {
   const factsLimit = rateLimiter(10, 60_000), mediaLimit = rateLimiter(60, 60_000), avatarLimit = rateLimiter(10, 60_000), socialLimit = rateLimiter(30, 60_000), streams = new Map<string, number>();
   const modelCalls = limiter(20, 60_000), writes = limiter(120, 60_000);
+  const tasteImports = limiter(10, 24 * 3600_000), tasteShares = limiter(100, 24 * 3600_000), tasteCalls = limiter(30, 60_000);
   const server = http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
@@ -76,11 +78,18 @@ export function createApp({ store, engine = new Engine(store), authenticate }: {
         const avatar = store.avatar(id); assert(avatar, 'Not found.', 404);
         return sendImage(res, avatar, 'public, max-age=31536000, immutable');
       }
+      // Pinterest sends the browser back here without a session; the signed state names the person.
+      if (url.pathname === '/api/taste/pinterest/callback' && req.method === 'GET' && taste) {
+        const next = await taste.pinterestCallback(url.searchParams.get('code'), url.searchParams.get('state'), url.searchParams.get('error'));
+        res.writeHead(302, { location: next, 'cache-control': 'no-store' }); res.end(); return;
+      }
       const token = req.headers.authorization?.replace(/^Bearer /, '');
       const id = await authenticate(token);
       const user = id ? engine.d.users[id] : undefined;
       // Seeded demo people are fictional and never act; their auth accounts are banned too.
       assert(id && user && !user.fictional, 'Please sign in again.', 401);
+      if (taste) await taste.ensure(id);
+      if (url.pathname.startsWith('/api/taste')) { assert(taste, 'Not found.', 404); assert(tasteCalls.hit(id), 'Too many taste changes at once. Try again in a minute.', 429); }
       if (url.pathname === '/api/events' && req.method === 'GET') {
         assert((streams.get(id) || 0) < MAX_STREAMS_PER_USER, 'Too many open live connections. Close another tab and retry.', 429);
         streams.set(id, (streams.get(id) || 0) + 1); res.on('close', () => { const n = (streams.get(id) || 1) - 1; if (n > 0) streams.set(id, n); else streams.delete(id); });
@@ -110,6 +119,11 @@ export function createApp({ store, engine = new Engine(store), authenticate }: {
         if (url.pathname === '/api/place-media') { assert(mediaLimit(id), 'Too many photo lookups. Try again in a minute.', 429); return json(res, 200, await engine.placeMedia(url.searchParams.get('id') || '')); }
         if (url.pathname === '/api/quickrate') return json(res, 200, engine.quickPicks(id));
         if (url.pathname === '/api/recommend') return json(res, 200, engine.recommend(id, url.searchParams.get('q') || 'restaurants'));
+        if (url.pathname === '/api/taste') return json(res, 200, await taste!.view(id));
+        if (url.pathname === '/api/taste/export') {
+          const md = await taste!.exportMarkdown(id);
+          res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': 'attachment; filename="taste.md"', 'cache-control': 'no-store' }); res.end(md); return;
+        }
         if (url.pathname === '/api/calendar') {
           const p = engine.planFor(id, url.searchParams.get('id') || ''); assert(['confirmed', 'booked'].includes(p.state), 'Confirm the plan before adding it to your calendar.');
           res.writeHead(200, { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'attachment; filename="disco-plan.ics"' }); res.end(calendar(p)); return;
@@ -119,7 +133,10 @@ export function createApp({ store, engine = new Engine(store), authenticate }: {
       const upload = ['/api/avatar', '/api/review-photo'].includes(url.pathname);
       if (upload) assert(avatarLimit(id), 'Too many photo uploads. Try again in a minute.', 429);
       if (['/api/friends', '/api/friends/remove', '/api/block', '/api/unblock', '/api/report'].includes(url.pathname)) assert(socialLimit(id), 'Too many changes at once. Try again in a minute.', 429);
-      const input = await body(req, url.pathname === '/api/review-photo' ? 600_000 : upload ? 300_000 : 24000); let result: unknown = { ok: true };
+      if (url.pathname === '/api/taste/letterboxd/import' || url.pathname === '/api/taste/letterboxd') assert(tasteImports.hit(id), 'That’s a lot of imports for one day. Try again tomorrow.', 429);
+      if (url.pathname === '/api/taste/share') assert(tasteShares.hit(id), 'That’s a lot of shares for one day. Try again tomorrow.', 429);
+      const limit = url.pathname === '/api/taste/letterboxd/import' ? 2_200_000 : url.pathname === '/api/review-photo' ? 600_000 : upload ? 300_000 : 24000;
+      const input = await body(req, limit); let result: unknown = { ok: true };
       const target = typeof input.userId === 'string' ? input.userId : '';
       switch (url.pathname) {
         case '/api/logout': break; // Sessions live in Supabase Auth; the app signs out there.
@@ -148,6 +165,14 @@ export function createApp({ store, engine = new Engine(store), authenticate }: {
         case '/api/unblock': result = engine.unblock(id, target); break;
         case '/api/report': result = engine.report(id, input); break;
         case '/api/companion': result = engine.setCompanion(id, input); break;
+        case '/api/taste/start': await taste!.ensureStarted(id); result = await taste!.view(id); break;
+        case '/api/taste/edit': await taste!.edit(id, input.doc); result = await taste!.view(id); break;
+        case '/api/taste/delete': result = await taste!.deleteAll(id); break;
+        case '/api/taste/letterboxd': result = await taste!.connectLetterboxd(id, input.username); break;
+        case '/api/taste/letterboxd/import': result = await taste!.importLetterboxd(id, input.csv); break;
+        case '/api/taste/pinterest/start': result = taste!.pinterestStart(id); break;
+        case '/api/taste/share': result = await taste!.share(id, input); break;
+        case '/api/taste/disconnect': result = await taste!.disconnect(id, input.source); break;
         case '/api/companion/equip': result = engine.equip(id, input.itemId); break;
         case '/api/facts': {
           assert(Object.hasOwn(store.data.places, String(input.placeId)), 'Place not found.', 404);

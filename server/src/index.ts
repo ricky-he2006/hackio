@@ -3,15 +3,25 @@ import { createApp } from './app.ts';
 import { supabaseAuth } from './auth.ts';
 import { checkProvider, providerStatus } from './engine/providers.ts';
 import { PgStore } from './store/pg.ts';
+import { Engine } from './engine/engine.ts';
+import { tasteKey } from './taste/crypto.ts';
+import { PgTasteRepo } from './taste/repo.ts';
+import { TasteService } from './taste/service.ts';
+import { createHash } from 'node:crypto';
 
 const store = await PgStore.open();
 const authenticate = supabaseAuth({ ensureUser: id => store.ensureUser(id) });
-const { server } = createApp({ store, authenticate });
+const engine = new Engine(store);
+const key = tasteKey();
+// OAuth state signing key, derived from the taste key so there is one secret to manage.
+const taste = new TasteService(new PgTasteRepo(store.sql, key), engine, { model: engine.model, stateSecret: createHash('sha256').update(key).update('oauth-state').digest() });
+taste.start();
+const { server } = createApp({ store, engine, authenticate, taste });
 const port = Number(process.env.PORT || 3000), host = process.env.HOST || '127.0.0.1';
 server.listen(port, host, async () => {
   console.log(`Disco API ready: http://${host}:${port}  (agent mode: ${providerStatus().provider})`);
   const check = await checkProvider();
   if (check.ok === false) console.warn(`Agent mode: ${check.provider} is FAILING (${check.error}). Agents will use local rules until calls succeed.`);
 });
-const shutdown = async () => { server.close(); await store.close(); process.exit(0); };
+const shutdown = async () => { taste.stop(); server.close(); await store.close(); process.exit(0); };
 process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);

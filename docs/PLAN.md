@@ -91,10 +91,10 @@ The web app uses plain CSS, not Tailwind, so per the brief we **do not** use Nat
 - [x] Companions and items are friends-only (plus people sharing a sent plan), enforced in RLS and in the API projections; companion names filtered and reportable
 
 ### Phase 4 — Taste
-- [ ] `taste_versions`, `taste_signals`; view / edit / export / delete (`Taste`, `TasteConnect` mocks)
-- [ ] Letterboxd RSS + CSV import; Pinterest OAuth + polling; iOS share extension
-- [ ] Biweekly staggered rewrite job; suggestion explanations cite a taste line
-- [ ] Last.fm stub behind flag (off)
+- [x] `taste_versions` (encrypted), `taste_signals`, `taste_sources`, `taste_state`, all server-only; view / edit / export / delete; onboarding step 2 and You › Taste built to the `TasteConnect` and `Taste` mocks and compared side by side
+- [x] Letterboxd RSS (polled every 12 h) + CSV import, tested against a live public feed; Pinterest OAuth (read-only scopes, signed state, encrypted tokens) + daily polling, tested against a fake Pinterest API (**needs a Pinterest app to test for real**); iOS share extension (`expo-share-intent`), tested from Safari on the simulator
+- [x] Biweekly rewrite, staggered per person, in-process scheduler with schedule in Postgres; edits always win (pinned/suppressed lines); suggestions cite a taste line ("Suggested because: …")
+- [x] Last.fm stub behind `LASTFM_ENABLED` (off)
 
 ### Phase 5 — Calendar
 - [ ] Google Calendar OAuth (events + free/busy), `events.watch` + channel renewal

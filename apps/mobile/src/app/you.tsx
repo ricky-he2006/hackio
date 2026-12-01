@@ -1,5 +1,5 @@
 /** Your profile. Header and tabs follow docs/mocks/You.dc.html; Habits (Phase 6) and Taste (Phase 4) tabs join later,
- *  and coins appear in the header with the shop. Until then the tabs are Been / Want to try / Items. */
+ *  and coins appear in the header with the shop. Until then the tabs are Been / Want to try / Items / Taste. */
 import { Linking, Pressable, View } from 'react-native';
 import { PlaceTag } from '@/components/blocks';
 import { Content, IconCircle, Screen, TabBar, styles as chrome } from '@/components/chrome';
@@ -48,10 +48,11 @@ export default function ProfileScreen() {
       </View>
       <View style={{ flex: 1, backgroundColor: colors.white }}>
         <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderWidth: 2, borderColor: colors.ink, borderRadius: 99, padding: 3, gap: 2, marginTop: 14, marginHorizontal: 16 }}>
-          {([['been', 'Been'], ['want', 'Want to try'], ['items', 'Items']] as const).map(([v, label]) => {
+          {([['been', 'Been'], ['want', 'Want to try'], ['items', 'Items'], ['taste', 'Taste']] as const).map(([v, label]) => {
             const on = store.ui.ptab === v;
             return (
-              <Pressable key={v} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => { store.ui.ptab = v; store.ui.catOpen = false; store.bump(); }}
+              // Taste opens its own screen, as in the You mock.
+              <Pressable key={v} accessibilityRole={v === 'taste' ? 'link' : 'tab'} accessibilityState={{ selected: on }} onPress={() => { if (v === 'taste') { go('/taste'); return; } store.ui.ptab = v; store.ui.catOpen = false; store.bump(); }}
                 style={{ flex: 1, height: 34, borderRadius: 99, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.ink : 'transparent' }}>
                 <T style={{ ...font('body', on ? 700 : 600), fontSize: 14, color: on ? colors.white : colors.ink }}>{label}</T>
               </Pressable>

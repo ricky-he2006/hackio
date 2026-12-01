@@ -104,6 +104,8 @@ export interface Recommendation {
   votes: number;
   reviews: (Review & { author: User })[];
   unmatched?: string[];
+  /** A line from the person's own taste.md that this pick matches: "Suggested because: jazz kick, Nov 2026". */
+  tasteReason?: string | null;
 }
 export interface ChatMessage {
   id: string;

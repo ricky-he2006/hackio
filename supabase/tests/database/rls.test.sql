@@ -2,7 +2,7 @@
 -- Run with: supabase test db. Works on an empty or a seeded database: fixtures use their own ids and roll back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(52);
 
 -- Four people: Ana and Ben are friends, Cal is Ben's friend but a stranger to Ana, Dee is a stranger to everyone.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -39,6 +39,10 @@ insert into public.plan_participants (plan_id, user_id, rsvp) values
 insert into public.plan_private (plan_id, data) values ('plan-sent', '{"overrides":{"secret":true}}');
 insert into public.chat_messages (id, user_id, role, text) values ('m-ana', '00000000-0000-0000-0000-00000000000a', 'user', 'hi'), ('m-ben', '00000000-0000-0000-0000-00000000000b', 'user', 'yo');
 insert into public.server_state (key, value) values ('rls-test', '[]');
+insert into public.taste_versions (user_id, version, source, content) values ('00000000-0000-0000-0000-00000000000a', 1, 'initial', 'enc:v1:x');
+insert into public.taste_signals (user_id, source, external_id, kind, title, occurred_at) values ('00000000-0000-0000-0000-00000000000a', 'share', 'x', 'link', 'Jazz', now());
+insert into public.taste_sources (user_id, source) values ('00000000-0000-0000-0000-00000000000a', 'letterboxd');
+insert into public.taste_state (user_id, next_rewrite_at) values ('00000000-0000-0000-0000-00000000000a', now());
 insert into public.media (kind, id, type, data) values ('avatar', '00000000-0000-0000-0000-00000000000a', 'image/png', '\x89');
 
 -- Companions for everyone; Cal also joins Ben's sent plan, so Ana and Cal now share a plan without being friends.
@@ -75,6 +79,10 @@ select is_empty('select * from public.plan_private', 'plan private data (overrid
 select results_eq('select id from public.chat_messages', $$values ('m-ana')$$, 'chat: own messages only');
 select is_empty('select * from public.server_state', 'server state is server-only');
 select is_empty('select * from public.media', 'media blobs are server-only');
+select throws_ok('select * from public.taste_versions', '42501', null, 'taste.md is not readable from the client, even your own');
+select throws_ok('select * from public.taste_signals', '42501', null, 'taste signals are server-only');
+select throws_ok('select * from public.taste_sources', '42501', null, 'connected sources (and tokens) are server-only');
+select throws_ok('select * from public.taste_state', '42501', null, 'taste corrections are server-only');
 select isnt_empty('select * from public.places', 'places are readable when signed in');
 select results_eq('select name from public.companions order by name', $$values ('Mochi'), ('Pip'), ('Zed')$$, 'companions: self, friends, and people you share a sent plan with');
 select results_eq('select user_id::text from public.user_items order by user_id', $$values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b')$$, 'items: self and friends only, not plan members');

@@ -3,6 +3,7 @@ import { modelJson, providerStatus, searchPlace, googlePlace, venueDetails, plac
 import type { Candidate, ChatMessage, Companion, Item, OwnedItem, Species, Facts, LogEntry, Opportunity, Place, Plan, PlanOption, PrivateContext, Review, State, Store, Suggestion, User, Weekday } from './types.ts';
 import { AppError, assert, clean, firstName, isLive, proactiveDefaults, publicUser, strangerUser, uid } from './util.ts';
 import { cleanName, nameProblem } from './names.ts';
+import { citeTaste, type TasteDoc } from '../taste/doc.ts';
 export { AppError, assert, clean };
 
 /** A private context plus the person's busy times, as their own agent sees it. */
@@ -167,6 +168,8 @@ export class Engine {
   liveFacts = new Map<string, Facts>(); activeThreads = new Map<string, string>(); photoSecret: Buffer;
   createdThreads = new Map<string, Set<string>>(); jobs = new Map<string, Promise<void>>(); chatLocks = new Set<string>();
   cuisineWords?: string[];
+  /** This person's own taste (TasteService sets it). Only ever called with the id of the person being served. */
+  tasteFor?: (id: string) => TasteDoc | null;
   constructor(store: Store, { delay = 400, model = modelJson, search = searchPlace, lookup = googlePlace, details = venueDetails }: EngineOptions = {}) { this.store = store; this.delay = delay; this.model = model; this.search = search; this.lookup = lookup; this.details = details; this.photoSecret = randomBytes(32); }
   get d(): State { return this.store.data; }
   user(id: string): User { const u = this.d.users[id]; assert(u, 'User not found.', 404); return u; }
@@ -541,7 +544,8 @@ export class Engine {
       const latest = reviews.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
       return [{ place, score: Math.round(avg * 10) / 10, rank, votes: positive.length, reviews: positive.slice(0, 3).map(r => ({ id: r.id, author: publicUser(this.user(r.userId)), quote: r.quote, rating: r.rating, synthetic: r.synthetic })),
         reason: positive.length ? `${positive.map(r => this.user(r.userId).name.split(' ')[0]).slice(0, 2).join(' and ')} vouched for this` : 'From your own taste history',
-        change: !latest.synthetic ? `Updated after ${this.user(latest.userId).name}'s opinion` : null, unmatched, facts: knownFacts || null, saved: u.saved.includes(placeId) }];
+        change: !latest.synthetic ? `Updated after ${this.user(latest.userId).name}'s opinion` : null, unmatched, facts: knownFacts || null, saved: u.saved.includes(placeId),
+        tasteReason: citeTaste(this.tasteFor?.(id), `${p.name} ${p.category} ${p.tags.join(' ')} ${evidence}`) }];
     });
     // Places meeting every constraint come first; labeled near-misses only fill the remaining slots.
     items.sort((a, b) => a.unmatched.length - b.unmatched.length || b.rank - a.rank || a.place.name.localeCompare(b.place.name));
@@ -1187,7 +1191,9 @@ export class Engine {
       const shown = named.filter(p => p.provenance !== 'Added by a user').slice(0, 8);
       const conversation = input.planId ? this.thread(id, input.planId).messages : u.chat;
       const privateContext = this.context(id, input.planId ? this.planFor(id, input.planId) : undefined);
-      try { intent = await this.model(INTENT_PROMPT, { message: text, myContext: modelContext(privateContext), friends: u.friends.map(x => this.user(x).name), items: shown.map(p => ({ id: p.id, name: p.name })), recentConversation: conversation.slice(-6).map(m => ({ role: m.role, text: m.text })) }, 'intent', INTENT_SCHEMA); } catch { /* Deterministic interpretation remains available. */ }
+      // The companion's voice comes from this person's own taste.md (Personality); no one else's taste is ever included.
+      const companionStyle = u.companion ? { name: u.companion.name, style: this.tasteFor?.(id)?.personality.slice(0, 4) || [] } : undefined;
+      try { intent = await this.model(INTENT_PROMPT, { message: text, myContext: modelContext(privateContext), companion: companionStyle, friends: u.friends.map(x => this.user(x).name), items: shown.map(p => ({ id: p.id, name: p.name })), recentConversation: conversation.slice(-6).map(m => ({ role: m.role, text: m.text })) }, 'intent', INTENT_SCHEMA); } catch { /* Deterministic interpretation remains available. */ }
       const patch: Record<string, any> = {};
       const outingRequest = ['recommend', 'plan'].includes(intent?.intent) || /^(?:recommend|find|where|what|show me|suggest)\b|\bplan\b|\blet'?s\b|\bdinner with\b/.test(lower);
       // "Up to 3 friends" is not a budget: money needs a money signal, whoever parsed it.

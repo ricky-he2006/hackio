@@ -90,3 +90,25 @@ test('the item catalog in the database matches the copy the tests use', opts, as
   const expected = DEFAULT_ITEMS.map(({ startsAt, endsAt, ...i }) => i).sort((a, b) => a.kind.localeCompare(b.kind) || a.sort - b.sort);
   assert.deepEqual(fromDb, expected);
 });
+
+test('taste is encrypted at rest: the database holds ciphertext only, and delete removes everything', opts, async t => {
+  const { PgTasteRepo } = await import('../src/taste/repo.ts');
+  const { randomBytes } = await import('node:crypto');
+  const a = randomUUID(), key = randomBytes(32);
+  const store = new PgStore(url);
+  t.after(async () => { await store.sql`delete from auth.users where id = ${a}`; await store.close(); });
+  await store.sql`insert into auth.users (id, email) values (${a}, ${a + '@test.invalid'})`;
+  const repo = new PgTasteRepo(store.sql, key);
+  await repo.addVersion(a, 'initial', '## Core taste\n- SECRETTASTELINE\n');
+  await repo.saveSource(a, { source: 'pinterest', status: 'connected', config: { username: null }, secret: '{"accessToken":"SECRETTOKEN"}', lastPolledAt: null, nextPollAt: null, error: null, connectedAt: new Date().toISOString() });
+  await repo.addSignals(a, [{ source: 'share', externalId: 'x', kind: 'link', title: 'Jazz', detail: {}, occurredAt: new Date().toISOString() }]);
+  const [row] = await store.sql`select content from public.taste_versions where user_id = ${a}`;
+  const [src] = await store.sql`select secret from public.taste_sources where user_id = ${a}`;
+  assert.match(row.content, /^enc:v1:/); assert.ok(!row.content.includes('SECRETTASTELINE'));
+  assert.match(src.secret, /^enc:v1:/); assert.ok(!src.secret.includes('SECRETTOKEN'));
+  assert.match((await repo.latest(a)).markdown, /SECRETTASTELINE/);
+  assert.equal(JSON.parse((await repo.sources(a))[0].secret).accessToken, 'SECRETTOKEN');
+  await assert.rejects(new PgTasteRepo(store.sql, randomBytes(32)).latest(a), 'another key cannot read it');
+  await repo.deleteAll(a);
+  for (const table of ['taste_versions', 'taste_signals', 'taste_sources', 'taste_state']) assert.equal((await store.sql`select count(*)::int as n from ${store.sql('public.' + table)} where user_id = ${a}`)[0].n, 0, table);
+});

@@ -1,6 +1,6 @@
 # Disco v1 — Status
 
-_Last updated: Dec 1, 2026 · end of Phase 3_
+_Last updated: Dec 1, 2026 · end of Phase 4_
 
 ## Done
 
@@ -41,6 +41,14 @@ To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root
 - **Safety:** companion names are length-limited, plain text only, and run through a small slur and sexual-term filter that sees through spacing and look-alike characters; friends and plan members can report a companion name.
 - **You screen:** header and tabs follow the You mock (companion tile, "with BMO the bear", friends, settings). Tabs are Been / Want to try / Items for now; Habits (Phase 6) and Taste (Phase 4) join later, and coins appear with the shop.
 
+### Phase 4: taste
+- **taste.md:** five sections (Core taste, Current phases, Dislikes, Social, Personality), capped at about 3 pages. Each version is a row, encrypted with AES-256-GCM (`TASTE_KEY`) before it reaches Postgres; the tables have no read policy, so only the API (for the owner) reads them. View, edit (one line per item), export (`taste.md` through the share sheet), and delete (versions, signals, sources, corrections; nothing comes back until the person reconnects or onboards again).
+- **Sources:** Letterboxd (public RSS, polled every 12 hours; one-time CSV import of the export), Pinterest (OAuth with read-only scopes and signed state, tokens encrypted, polled daily), the iOS share extension and an in-app "paste a link" fallback, and the person's own takes and stated interests. Ingested titles are flattened to plain text and capped; shared links are never fetched.
+- **Rewrite:** every two weeks per person, staggered across the day; recent signals weigh more; a phase active for six weeks graduates to core; quiet phases fade. With a model configured it fills fixed fields (never free markdown) from the evidence as data; otherwise a deterministic summary. The person's edits always win: removed lines never return, added lines always stay.
+- **Use:** recommendation cards cite a taste line ("Suggested because: jazz kick, Nov 2026"); the companion's chat tone comes from the person's own Personality section. A test checks that no one else's taste ever reaches a model call.
+- **Screens:** onboarding step 2 (TasteConnect mock, real connections), You › Taste (Taste mock), Edit, and Sources. Checked side by side with both mocks on the iOS Simulator.
+- **Verified on the iOS Simulator:** created a companion as Arnav, connected Letterboxd to a live public feed (50 films imported, first version stored encrypted), viewed and exported taste.md, and shared a link from Safari through the share extension into the companion (stored as host and URL only). Tests: 140 server, 52 RLS, 8 app.
+
 ## Known differences from the web app (Phase 1)
 - **Place map:** the Google Maps embed (an iframe) is replaced by the OpenStreetMap snippet. The "Open in Google Maps" link remains.
 - **Dropdowns and time inputs:** `<select>` uses the iOS action sheet. Date and time fields use the native compact picker. Both look different from browser controls by necessity.
@@ -53,8 +61,13 @@ To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root
 - **Account deletion** (required by the App Store for apps with sign-in) isn't built yet. Deleting the auth user cascades in the database, but the running API keeps it in memory until restart. Planned for Phase 7.
 - **Single API process:** the server owns writes (DECISIONS #5). Running two copies would make them overwrite each other.
 
+## Not verified yet (Phase 4)
+- **Pinterest** has only run against a fake Pinterest API in tests. It needs a Pinterest developer app (client id and secret, a registered https redirect URI pointing at the API) to connect for real; until then the Connect button explains that it isn't set up.
+- **The share extension on a real phone** needs an Apple Developer team (App Group signing). On the simulator it works with ad-hoc signing (`SHARE_EXTENSION=1`).
+- **Model-written taste** runs only with a model key; the tested path uses a fake model and the deterministic summary.
+
 ## Stubbed or not started
-Phases 4–8 (taste, calendar, habits/rewards, notifications/safety, polish) are not started.
+Phases 5–8 (calendar, habits/rewards, notifications/safety, polish) are not started.
 
 ## Manual setup needed (for later phases)
 - Xcode (above), and an Apple Developer account for Sign in with Apple, push, and the share extension.

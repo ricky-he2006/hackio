@@ -189,13 +189,14 @@ export function RecCard({ rec, big }: { rec: Recommendation; big: boolean }) {
   const metaLine = meta([distance(p), hoursLabel(p), price(p)]) || meta([typeTag(p)[0], p.area]);
   const gaps = (rec.unmatched || []).map(shortGap).filter(Boolean);
   const unmatched = gaps.length ? <T style={type.meta12}>Not confirmed yet: {gaps.join(', ')}</T> : null;
+  const because = rec.tasteReason ? <T style={[type.meta12, font('body', 700), { color: colors.ink }]}>{rec.tasteReason}</T> : null;
   if (!big) return (
     <Card pad="pad" sh={4} row gap={12} style={{ alignItems: 'flex-start' }}>
       <PlacePhoto p={p} size="t72" withPhoto />
       <Col gap={4} style={{ flex: 1, minWidth: 0 }}>
         <View><PlaceTitle p={p} /><T style={[type.meta, { marginTop: 2 }]}>{metaLine}</T></View>
         {q ? <Quote>“{q.quote}” <T style={{ ...font('body', 600), fontSize: 13, color: colors.muted }}>{nameOf(q.author)}</T></Quote> : null}
-        {unmatched}<PhotoCredit p={p} />
+        {because}{unmatched}<PhotoCredit p={p} />
       </Col>
     </Card>
   );
@@ -206,7 +207,7 @@ export function RecCard({ rec, big }: { rec: Recommendation; big: boolean }) {
       <View><T accessibilityRole="link" onPress={() => goPlace(p.id)} style={type.h21}>{p.name}</T><T style={[type.meta, { marginTop: 2 }]}>{metaLine}</T></View>
       {q ? <Quote size={26}>“{q.quote}”</Quote> : null}
       <Row gap={8}><AvStack users={rec.reviews.map(r => r.author)} size={30} colorFor={color} /><T style={[type.body14, font('body', 600), { flex: 1 }]}>{who}</T></Row>
-      {unmatched}
+      {because}{unmatched}
     </Card>
   );
 }

@@ -9,6 +9,7 @@ import { Ball, Toast } from '@/components/chrome';
 import { T } from '@/components/ui';
 import LoginScreen from '@/screens/Login';
 import { StoreProvider, useStore } from '@/store';
+import { ShareIntake } from '@/components/ShareReceiver';
 import { colors, font, fontFiles, type } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -36,9 +37,11 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StoreProvider>
-        <StatusBar style="dark" />
-        <Gate />
-        <Toast />
+        <ShareIntake>
+          <StatusBar style="dark" />
+          <Gate />
+          <Toast />
+        </ShareIntake>
       </StoreProvider>
     </SafeAreaProvider>
   );
