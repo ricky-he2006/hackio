@@ -20,7 +20,7 @@ export interface Crew {
 export interface LogDraft { rating: number; tags: Set<string>; photo: string | null; photoData: string | null; removePhoto: boolean }
 export interface UI {
   filter: string;
-  ptab: 'been' | 'want';
+  ptab: 'been' | 'want' | 'items';
   pcat: string;
   psort: 'recent' | 'rating';
   catOpen: boolean;

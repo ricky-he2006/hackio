@@ -63,6 +63,7 @@ export function report(targetType: ReportTarget, targetId: string, what: string)
 export function friendActions(u: User) {
   chooseAction(u.name, [
     { label: `Report ${first(u)}’s name`, run: () => report('username', u.id, 'name') },
+    ...(u.companion ? [{ label: `Report the name ${u.companion.name}`, run: () => report('companion_name', u.id, 'companion name') }] : []),
     { label: 'Remove friend', destructive: true, run: () => removeFriend(u) },
     { label: 'Block', destructive: true, run: () => block(u) },
   ]);

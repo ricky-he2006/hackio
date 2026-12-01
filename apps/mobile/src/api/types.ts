@@ -1,4 +1,10 @@
 /** Shapes returned by the existing Node API (see docs/TEAM.md and Engine.state in lib/engine.mjs). */
+export interface Companion { name: string; species: string; color: string; accent: string; accessory: string | null; background: string | null }
+export interface Item {
+  id: string; kind: 'accessory' | 'background'; name: string; tier: 'starter' | 'achievement' | 'shop' | 'paid';
+  rarity: 'common' | 'uncommon' | 'rare' | null; price: number | null; howEarned: string; art: { accessory?: string; background?: string }; sort: number;
+}
+export interface OwnedItem { itemId: string; source: string; howEarned: string; earnedAt: string }
 export interface User {
   id: string;
   name: string;
@@ -6,6 +12,8 @@ export interface User {
   color?: string;
   fictional?: boolean;
   avatar?: string | null;
+  /** Friends (and people you share a sent plan with) see it; everyone else gets null. */
+  companion?: Companion | null;
 }
 export interface Place {
   id: string;
@@ -130,6 +138,7 @@ export interface Notification { id: string; unreadKey: string; title: string; bo
 export interface BusyBlock { id: string; date: string; title: string; start: string; end: string }
 export interface Me extends User {
   onboarded: boolean;
+  items: OwnedItem[];
   saved: string[];
   pendingMemory?: { id: string } | null;
   temporary: Record<string, unknown>;
@@ -150,6 +159,7 @@ export interface Friend extends User { ratings: number; adventures: number }
 export interface Person extends User { mutual: string[]; ratings: number }
 export interface AppState {
   me: Me;
+  catalog: Item[];
   chat: ChatMessage[];
   threads?: Thread[];
   friends: Friend[];

@@ -20,6 +20,8 @@ const TABLES: TableSpec[] = [
   { name: 'reports', key: ['id'] },
   { name: 'private_context', key: ['user_id'], json: ['context', 'temporary', 'pending_memory', 'proactive', 'hidden_matches'] },
   { name: 'busy_blocks', key: ['id'] },
+  { name: 'companions', key: ['user_id'] },
+  { name: 'user_items', key: ['user_id', 'item_id'] },
   { name: 'takes', key: ['id'] },
   { name: 'take_likes', key: ['take_id', 'user_id'] },
   { name: 'take_comments', key: ['id'] },
@@ -51,6 +53,8 @@ export function toRows(d: State): Map<string, Map<string, Row>> {
     put('private_context', { user_id: u.id, context: u.private, temporary: u.temporary || {}, pending_memory: u.pendingMemory || null, proactive: u.proactive,
       last_query: u.lastQuery || null, hidden_matches: u.hiddenMatches || {} });
     for (const f of u.friends) if (d.users[f]) put('friendships', { user_id: u.id, friend_id: f });
+    if (u.companion) { const c = u.companion; put('companions', { user_id: u.id, name: c.name, species: c.species, color: c.color, accent: c.accent, accessory: c.accessory, background: c.background }); }
+    for (const o of u.items || []) if (!d.items || d.items[o.itemId]) put('user_items', { user_id: u.id, item_id: o.itemId, source: o.source, detail: o.detail, earned_at: o.earnedAt });
     for (const b of u.calendar || []) put('busy_blocks', { id: b.id, user_id: u.id, date: b.date, start_time: b.start, end_time: b.end, title: b.title });
     for (const placeId of u.saved) if (d.places[placeId]) put('saves', { user_id: u.id, place_id: placeId, saved_at: u.savedAt?.[placeId] || d.createdAt || '2026-01-01T00:00:00.000Z' });
     for (const m of u.chat) put('chat_messages', messageRow(u.id, null, m));
@@ -104,7 +108,7 @@ export class PgStore implements Store {
 
   async load() {
     const sql = this.sql;
-    const [profiles, contexts, friendships, requests, blocks, reports, busy, places, takes, likes, comments, saves, plans, participants, privates, threads, messages, server] = await Promise.all([
+    const [profiles, contexts, friendships, requests, blocks, reports, busy, places, takes, likes, comments, saves, plans, participants, privates, threads, messages, server, companions, items, owned] = await Promise.all([
       sql`select * from public.profiles`, sql`select * from public.private_context`, sql`select * from public.friendships`,
       sql`select * from public.friend_requests`, sql`select * from public.blocks`, sql`select * from public.reports`,
       sql`select id, user_id, date, start_time::text, end_time::text, title from public.busy_blocks order by date, start_time`,
@@ -112,12 +116,17 @@ export class PgStore implements Store {
       sql`select * from public.take_comments order by at`, sql`select * from public.saves order by saved_at`,
       sql`select * from public.plans order by created_at, id`, sql`select * from public.plan_participants`, sql`select * from public.plan_private`,
       sql`select * from public.chat_threads`, sql`select * from public.chat_messages order by seq`, sql`select * from public.server_state`,
+      sql`select * from public.companions`, sql`select * from public.items`, sql`select * from public.user_items order by earned_at, item_id`,
     ]);
     const d: State = { version: 1, revision: 1, users: Object.create(null), places: Object.create(null), reviews: [], plans: [], facts: Object.create(null),
       requests: [], opportunities: [], blocks: [], reports: [], activity: [] };
     const ctx = new Map(contexts.map(c => [c.user_id as string, c]));
     for (const p of profiles) d.users[p.id] = userFrom(p, ctx.get(p.id));
     for (const f of friendships) d.users[f.user_id]?.friends.push(f.friend_id);
+    d.items = Object.fromEntries(items.map(i => [i.id, { id: i.id, kind: i.kind, name: i.name, tier: i.tier, rarity: i.rarity, price: i.price, howEarned: i.how_earned,
+      art: i.art, sort: i.sort, startsAt: iso(i.starts_at) ?? null, endsAt: iso(i.ends_at) ?? null }]));
+    for (const c of companions) if (d.users[c.user_id]) d.users[c.user_id].companion = { name: c.name, species: c.species, color: c.color, accent: c.accent, accessory: c.accessory, background: c.background };
+    for (const o of owned) if (d.users[o.user_id]) (d.users[o.user_id].items ||= []).push({ itemId: o.item_id, source: o.source, detail: o.detail, earnedAt: iso(o.earned_at)! });
     for (const r of requests) d.requests.push({ id: r.id, from: r.from_id, to: r.to_id, createdAt: iso(r.created_at) });
     for (const b of blocks) d.blocks!.push({ by: b.blocker_id, target: b.blocked_id, at: iso(b.created_at)! });
     for (const r of reports) d.reports!.push({ id: r.id, by: r.reporter_id, targetType: r.target_type, targetId: r.target_id, targetUserId: r.target_user_id, reason: r.reason, at: iso(r.created_at)! });

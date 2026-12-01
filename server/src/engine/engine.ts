@@ -1,7 +1,8 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { modelJson, providerStatus, searchPlace, googlePlace, venueDetails, placesEnabled, PLACE_MATCH_RULE, type ModelJson, type SearchPlace, type GooglePlace, type VenueDetails } from './providers.ts';
-import type { Candidate, ChatMessage, Facts, LogEntry, Opportunity, Place, Plan, PlanOption, PrivateContext, Review, State, Store, Suggestion, User, Weekday } from './types.ts';
-import { AppError, assert, clean, firstName, isLive, proactiveDefaults, publicUser, uid } from './util.ts';
+import type { Candidate, ChatMessage, Companion, Item, OwnedItem, Species, Facts, LogEntry, Opportunity, Place, Plan, PlanOption, PrivateContext, Review, State, Store, Suggestion, User, Weekday } from './types.ts';
+import { AppError, assert, clean, firstName, isLive, proactiveDefaults, publicUser, strangerUser, uid } from './util.ts';
+import { cleanName, nameProblem } from './names.ts';
 export { AppError, assert, clean };
 
 /** A private context plus the person's busy times, as their own agent sees it. */
@@ -155,6 +156,9 @@ const NOT_CUISINES = new Set(['regional', 'international', 'local', 'bar', 'gril
 const words = (text: unknown) => ` ${norm(text).replace(/\s+/g, ' ').trim()} `;
 // [label, from, to, usual start] in minutes, evening first. Boundaries match partOfDay() in public/app.js.
 const DAY_PARTS: [string, number, number, number][] = [['evening', 17 * 60, 24 * 60, 19 * 60], ['afternoon', 12 * 60, 17 * 60, 14 * 60], ['morning', 6 * 60, 12 * 60, 11 * 60]];
+export const SPECIES: Species[] = ['blob', 'bear', 'bunny', 'frog', 'duck', 'pup'];
+/** The six companion colors from the onboarding mock. */
+export const COMPANION_COLORS = ['#B79CFF', '#FFD666', '#79D18A', '#9CC8FF', '#F6A8CC', '#FFB86B'];
 const QUICK: Record<string, [number, string]> = { loved: [9, 'Loved it.'], fine: [7, 'It was fine.'], not: [4.5, 'Not for me.'] };
 
 export interface EngineOptions { delay?: number; model?: ModelJson; search?: SearchPlace; lookup?: GooglePlace; details?: VenueDetails }
@@ -467,14 +471,14 @@ export class Engine {
   state(id: string, origin: { lat: number; lon: number } | null = null) {
     this.expireInvites();
     const u = this.user(id), reviews = this.visibleReviews(id);
-    return { revision: this.d.revision, me: { ...publicUser(u), private: clone(u.private), calendar: clone(u.calendar || []), temporary: clone(u.temporary || {}), pendingMemory: u.pendingMemory, onboarded: u.onboarded, saved: u.saved },
+    return { revision: this.d.revision, catalog: this.catalog_(), me: { ...publicUser(u), items: this.ownedItems(id), private: clone(u.private), calendar: clone(u.calendar || []), temporary: clone(u.temporary || {}), pendingMemory: u.pendingMemory, onboarded: u.onboarded, saved: u.saved },
       friends: u.friends.map(x => ({ ...publicUser(this.user(x)), ratings: this.d.reviews.filter(r => r.userId === x).length,
         adventures: this.d.plans.filter(p => p.invitedOnce && p.participants.includes(id) && p.participants.includes(x)).length })),
       // Friends-only network: suggestions are friends of friends, never the whole user base. Anyone else is reached by invite link.
       people: Object.values(this.d.users).filter(x => x.id !== id && !u.friends.includes(x.id) && !this.blocked(id, x.id) && x.friends.some(f => u.friends.includes(f)))
-        .map(x => ({ ...publicUser(x), ratings: this.d.reviews.filter(r => r.userId === x.id).length, mutual: this.friendNames(x.friends.filter(f => u.friends.includes(f))).slice(0, 2) })),
-      blocked: (this.d.blocks || []).filter(b => b.by === id && this.d.users[b.target]).map(b => publicUser(this.user(b.target))),
-      requests: this.d.requests.filter(r => r.to === id).map(r => ({ ...r, fromUser: publicUser(this.user(r.from)), mutual: this.friendNames(this.user(r.from).friends.filter(f => u.friends.includes(f))).slice(0, 2) })),
+        .map(x => ({ ...strangerUser(x), ratings: this.d.reviews.filter(r => r.userId === x.id).length, mutual: this.friendNames(x.friends.filter(f => u.friends.includes(f))).slice(0, 2) })),
+      blocked: (this.d.blocks || []).filter(b => b.by === id && this.d.users[b.target]).map(b => strangerUser(this.user(b.target))),
+      requests: this.d.requests.filter(r => r.to === id).map(r => ({ ...r, fromUser: strangerUser(this.user(r.from)), mutual: this.friendNames(this.user(r.from).friends.filter(f => u.friends.includes(f))).slice(0, 2) })),
       sent: this.d.requests.filter(r => r.from === id).map(r => r.to), saves: this.saveActivity(id),
       activities: Object.values(this.d.places).filter(p => p.id.startsWith('CBUS') && /park|museum|garden|theat|venue|arcade|art|bowling|cinema/i.test(p.category)).slice(0, 25),
       threads: Object.entries(u.threads || {}).flatMap(([planId, t]) => {
@@ -602,9 +606,10 @@ export class Engine {
     const reviews = authored.map(r => this.reviewView(r, viewerId));
     return { user: publicUser(target), stats: { been: authored.length, wantToTry: target.saved.length, friends: target.friends.length,
       adventures: this.d.plans.filter(p => p.participants.includes(profileId)).length },
-      friends: target.friends.map(x => publicUser(this.user(x))),
+      // Their friends who aren't yours appear without their companion (friends-only).
+      friends: target.friends.map(x => x === viewerId || viewer.friends.includes(x) ? publicUser(this.user(x)) : strangerUser(this.user(x))),
       been: authored.map(r => this.d.places[r.placeId]).filter(Boolean),
-      wantToTry: target.saved.map(x => this.d.places[x]).filter(Boolean), reviews };
+      wantToTry: target.saved.map(x => this.d.places[x]).filter(Boolean), reviews, items: this.ownedItems(profileId) };
   }
   quickPicks(id: string) {
     const mine = new Set(this.d.reviews.filter(r => r.userId === id).map(r => r.placeId)), visible = this.visibleReviews(id), counts = new Map<string, number>();
@@ -936,6 +941,47 @@ export class Engine {
     }
     this.store.save(); return { ok: true };
   }
+  /** The item catalog, in display order. Seasonal items outside their window are hidden. */
+  catalog_(): Item[] {
+    const now = Date.now();
+    return Object.values(this.d.items || {}).filter(i => (!i.startsAt || Date.parse(i.startsAt) <= now) && (!i.endsAt || Date.parse(i.endsAt) > now))
+      .sort((a, b) => a.kind.localeCompare(b.kind) || a.sort - b.sort);
+  }
+  /** What someone owns and how each was earned (shown to friends when they tap an item). */
+  ownedItems(id: string) {
+    return (this.user(id).items || []).filter(o => this.d.items?.[o.itemId]).map(o => ({ itemId: o.itemId, source: o.source, howEarned: o.detail || this.d.items![o.itemId].howEarned, earnedAt: o.earnedAt }));
+  }
+  /** Create or edit your companion. The first time also hands out the starter items and puts on the first background. */
+  setCompanion(id: string, input: Input) {
+    const u = this.user(id), current = u.companion;
+    const name = cleanName(String(input.name ?? current?.name ?? '')) || 'BMO';
+    const problem = nameProblem(name); assert(!problem, problem!);
+    const species = (input.species ?? current?.species) as Species;
+    assert(SPECIES.includes(species), 'Pick a species.');
+    const color = String(input.color ?? current?.color ?? '').toUpperCase();
+    assert(COMPANION_COLORS.includes(color), 'Pick one of the colors.');
+    const first = !current;
+    if (first) for (const item of Object.values(this.d.items || {}).filter(i => i.tier === 'starter')) this.grantItem(id, item.id, 'starter');
+    const starterBackground = Object.values(this.d.items || {}).filter(i => i.tier === 'starter' && i.kind === 'background').sort((a, b) => a.sort - b.sort)[0];
+    u.companion = { name, species, color, accent: current?.accent || '#FF6F59', accessory: current?.accessory ?? null, background: current?.background ?? starterBackground?.id ?? null };
+    this.store.save(); return { companion: { ...u.companion } };
+  }
+  /** Put on or take off an owned item. Accessories toggle; a background replaces the current one. */
+  equip(id: string, itemId: unknown) {
+    const u = this.user(id); assert(u.companion, 'Create your companion first.');
+    const item = this.d.items?.[String(itemId)];
+    assert(item && (u.items || []).some(o => o.itemId === item.id), 'You don’t have that item yet.');
+    if (item.kind === 'accessory') u.companion.accessory = u.companion.accessory === item.id ? null : item.id;
+    else u.companion.background = item.id;
+    this.store.save(); return { companion: { ...u.companion } };
+  }
+  /** Server-side only: rewards, purchases, and achievements call this. Never reachable from a request body. */
+  grantItem(id: string, itemId: string, source: OwnedItem['source'], detail: string | null = null) {
+    const u = this.user(id), owned = u.items ||= [];
+    if (!this.d.items?.[itemId] || owned.some(o => o.itemId === itemId)) return false;
+    owned.push({ itemId, source, detail, earnedAt: new Date().toISOString() });
+    return true;
+  }
   /** Either person blocked the other. Blocked people look like strangers who can't be found: no requests, no invites. */
   blocked(a: string, b: string) { return (this.d.blocks || []).some(x => (x.by === a && x.target === b) || (x.by === b && x.target === a)); }
   invitePreview(viewerId: string, inviterId: string) {
@@ -943,8 +989,8 @@ export class Engine {
     if (!inviter || this.blocked(viewerId, inviterId)) return { inviter: null, status: 'unknown' };
     if (viewerId === inviterId) return { inviter: publicUser(inviter), status: 'self' };
     if (viewer.friends.includes(inviterId)) return { inviter: publicUser(inviter), status: 'friends' };
-    if (this.d.requests.some(r => (r.from === viewerId && r.to === inviterId) || (r.from === inviterId && r.to === viewerId))) return { inviter: publicUser(inviter), status: 'pending' };
-    return { inviter: publicUser(inviter), status: 'available' };
+    if (this.d.requests.some(r => (r.from === viewerId && r.to === inviterId) || (r.from === inviterId && r.to === viewerId))) return { inviter: strangerUser(inviter), status: 'pending' };
+    return { inviter: strangerUser(inviter), status: 'available' };
   }
   friendRequest(id: string, target: string, accept = false, decline = false) {
     assert(this.d.users[target] && target !== id && !this.blocked(id, target), 'Choose a person.');
@@ -989,6 +1035,10 @@ export class Engine {
       const r = this.visibleReviews(id).find(x => x.id === targetId); assert(r && (targetType === 'take' || r.photoVersion), 'Not found.', 404); owner = r.userId;
     } else if (targetType === 'comment') {
       const c = this.visibleReviews(id).flatMap(r => r.comments || []).find(x => x.id === targetId); assert(c, 'Not found.', 404); owner = c.userId;
+    } else if (targetType === 'companion_name') {
+      const u = this.user(id), target = this.d.users[targetId];
+      assert(target?.companion && (u.friends.includes(targetId) || this.d.plans.some(p => p.invitedOnce && p.participants.includes(id) && p.participants.includes(targetId))), 'Not found.', 404);
+      owner = targetId;
     } else {
       const u = this.user(id), seen = targetId === id || u.friends.includes(targetId) || this.d.requests.some(r => (r.from === targetId && r.to === id) || (r.from === id && r.to === targetId));
       assert(this.d.users[targetId] && seen, 'Not found.', 404); owner = targetId;

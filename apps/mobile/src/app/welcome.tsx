@@ -14,7 +14,7 @@ const IMPORTS: [string, string, string, string, ReactNode][] = [
   ['shows', 'Movies and shows', 'Connect your streaming app', '#FFD666', <PlayIcon key="s" />],
 ];
 
-export function Progress({ on, total = 3 }: { on: number; total?: number }) {
+export function Progress({ on, total = 4 }: { on: number; total?: number }) {
   return (
     <View style={{ flexDirection: 'row', gap: 6, flexShrink: 0 }} accessibilityElementsHidden>
       {Array.from({ length: total }, (_, i) => <View key={i} style={[{ flex: 1, height: 6, borderRadius: 999 }, i < on ? { backgroundColor: colors.ink } : { borderWidth: 1.5, borderColor: colors.ink }]} />)}
@@ -28,7 +28,7 @@ export default function WelcomeScreen() {
   return (
     <Screen>
       <Content gap={22} contentStyle={{ paddingTop: 40, paddingBottom: 24, flexGrow: 1 }}>
-        <Progress on={1} />
+        <Progress on={2} />
         <View>
           <Row gap={12}>
             <Ball size={66} />

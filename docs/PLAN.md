@@ -85,9 +85,10 @@ The web app uses plain CSS, not Tailwind, so per the brief we **do not** use Nat
 - [x] Verified on the iOS Simulator: sign-in, plan negotiation and invites persisted to Postgres, RLS checked through the REST API as invited and uninvited users, block and unblock
 
 ### Phase 3 — Companion + avatar
-- [ ] Onboarding step 1 (`Main` mock): species, color, name (default `BMO`)
-- [ ] Placeholder SVG art system (port `Companion.dc.html`), layered items + backgrounds
-- [ ] Profile + friends see companion; item "how earned" sheet
+- [x] Onboarding step 1 (`Main` mock): species, color, name (placeholder and fallback `BMO`); checked side by side with the mock on the iOS Simulator
+- [x] Placeholder SVG art (port of `Companion.dc.html`), accessories + backgrounds; item catalog in the database (`items`), owned items (`user_items`), starter items on creation
+- [x] Companion is the avatar friends see (profile, friends list, takes, plan invites); You header per the `You` mock; Items tab; item "how earned" sheet; equip
+- [x] Companions and items are friends-only (plus people sharing a sent plan), enforced in RLS and in the API projections; companion names filtered and reportable
 
 ### Phase 4 — Taste
 - [ ] `taste_versions`, `taste_signals`; view / edit / export / delete (`Taste`, `TasteConnect` mocks)

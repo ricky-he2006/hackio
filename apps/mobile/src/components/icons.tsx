@@ -64,6 +64,13 @@ export const BellIcon = () => (
     <G scale={0.8333}>{line('M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0', INK, 2.2)}</G>
   </Svg>
 );
+/** Settings, as drawn in the v1 mocks (You.dc.html): a circle with eight rays. */
+export const SettingsIcon = () => (
+  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+    <Circle cx={12} cy={12} r={3} stroke={INK} strokeWidth={2.2} />
+    <Path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" stroke={INK} strokeWidth={2.2} />
+  </Svg>
+);
 export const GearIcon = () => (
   <Svg width={20} height={20} viewBox="0 0 20 20">
     <G scale={0.8333}>

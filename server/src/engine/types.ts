@@ -19,6 +19,16 @@ export interface ChatMessage { id: string; role: 'user' | 'agent'; text: string;
 export interface Thread { createdAt: string; messages: ChatMessage[] }
 export interface PendingMemory { id: string; text: string; patch: Partial<PrivateContext> }
 
+export type Species = 'blob' | 'bear' | 'bunny' | 'frog' | 'duck' | 'pup';
+/** The person's companion. accessory/background are owned item ids. */
+export interface Companion { name: string; species: Species; color: string; accent: string; accessory: string | null; background: string | null }
+export interface Item {
+  id: string; kind: 'accessory' | 'background'; name: string; tier: 'starter' | 'achievement' | 'shop' | 'paid';
+  rarity: 'common' | 'uncommon' | 'rare' | null; price: number | null; howEarned: string;
+  art: { accessory?: string; background?: string }; sort: number; startsAt?: string | null; endsAt?: string | null;
+}
+export interface OwnedItem { itemId: string; source: 'starter' | 'achievement' | 'shop' | 'reward' | 'paid'; detail: string | null; earnedAt: string }
+
 export interface User {
   id: string; name: string; area: string; color: string;
   /** Seeded demo people. They have no login and cannot be planned with. */
@@ -27,6 +37,7 @@ export interface User {
   chat: ChatMessage[]; threads?: Record<string, Thread>; pendingMemory: PendingMemory | null;
   saved: string[]; savedAt?: Record<string, string>; hiddenMatches?: Record<string, number>;
   onboarded?: boolean; proactive: ProactiveSettings; avatarVersion?: string | null; lastQuery?: string;
+  companion?: Companion | null; items?: OwnedItem[];
 }
 
 export interface Place {
@@ -84,6 +95,8 @@ export interface State {
   users: Record<string, User>; places: Record<string, Place>; reviews: Review[]; plans: Plan[];
   facts: Record<string, Facts>; requests: FriendRequest[]; opportunities: Opportunity[];
   blocks?: Block[]; reports?: Report[];
+  /** Item catalog, loaded from the items table (managed by migrations, never written by the server). */
+  items?: Record<string, Item>;
   proactiveNotifications?: ProactiveNotification[]; activity?: Activity[]; negotiations?: Negotiation[];
   googleIds?: Record<string, string>; googleIdsRule?: string; createdAt?: string;
 }
@@ -103,4 +116,4 @@ export interface Store {
 }
 
 /** A user as other people see them: no private context, ever. */
-export interface PublicUser { id: string; name: string; area: string; color: string; fictional: boolean; avatar: string | null }
+export interface PublicUser { id: string; name: string; area: string; color: string; fictional: boolean; avatar: string | null; companion?: Companion | null }

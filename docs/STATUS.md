@@ -1,6 +1,6 @@
 # Disco v1 — Status
 
-_Last updated: Nov 30, 2026 · end of Phase 2_
+_Last updated: Dec 1, 2026 · end of Phase 3_
 
 ## Done
 
@@ -33,6 +33,14 @@ To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root
 - **App:** signs in with Supabase. The session lives in the Keychain (chunked, since a session can exceed the Keychain's 2 KB limit), and the live stream reconnects on token refresh. New sign-in screen in the existing design. Friend profile "More" menu (report name, remove, block); long-press to report a take, photo or comment (also offered as a VoiceOver action); a Blocked list with Unblock in Settings.
 - **Verified on the iOS Simulator** against the local stack: demo sign-in, a plan negotiated and sent (state, RSVPs and both invitees' messages persisted), RLS through the REST API (the invitee sees the plan, an uninvited friend doesn't, private tables are empty, direct inserts get 403, anonymous reads get 401), block, the Blocked list, and unblock.
 
+### Phase 3: companion and avatar
+- **Onboarding step 1** follows `Main.dc.html`: six species, six colors, a name (placeholder and fallback BMO), a live name-tag sticker, and four progress dashes. The welcome screen is now step 2. Checked side by side with the mock (rendered from the mock's own script) on the iOS Simulator.
+- **Art:** `src/components/Companion.tsx` ports the placeholder companion shape for shape, plus five backgrounds in the same style (Disco night is the tile from the You mock). Hand-drawn art replaces it later.
+- **Items:** a catalog of 9 items in the database (2 starter backgrounds, 3 shop items, 2 achievement items, and more), owned items with how each was earned, and starter items handed out on creation. The Items tab shows owned items and what's still to earn; the sheet previews the item on your companion, says how it was earned, and wears or uses it. Earning and buying arrive with Phase 6.
+- **Who sees it:** the companion is the avatar friends see on your profile, the friends list, takes, and plan invites. Strangers (suggestions, requests, invite previews, a friend's friends) get name and photo only. Enforced in RLS (`companions`, `user_items`) and the API projections; 48 RLS checks, 126 server tests.
+- **Safety:** companion names are length-limited, plain text only, and run through a small slur and sexual-term filter that sees through spacing and look-alike characters; friends and plan members can report a companion name.
+- **You screen:** header and tabs follow the You mock (companion tile, "with BMO the bear", friends, settings). Tabs are Been / Want to try / Items for now; Habits (Phase 6) and Taste (Phase 4) join later, and coins appear with the shop.
+
 ## Known differences from the web app (Phase 1)
 - **Place map:** the Google Maps embed (an iframe) is replaced by the OpenStreetMap snippet. The "Open in Google Maps" link remains.
 - **Dropdowns and time inputs:** `<select>` uses the iOS action sheet. Date and time fields use the native compact picker. Both look different from browser controls by necessity.
@@ -46,7 +54,7 @@ To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root
 - **Single API process:** the server owns writes (DECISIONS #5). Running two copies would make them overwrite each other.
 
 ## Stubbed or not started
-Phases 3–8 (companion, taste, calendar, habits/rewards, notifications/safety, polish) are not started.
+Phases 4–8 (taste, calendar, habits/rewards, notifications/safety, polish) are not started.
 
 ## Manual setup needed (for later phases)
 - Xcode (above), and an Apple Developer account for Sign in with Apple, push, and the share extension.

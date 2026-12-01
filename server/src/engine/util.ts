@@ -13,10 +13,15 @@ export const proactiveDefaults = (): ProactiveSettings => ({
   dismissed: [],
 });
 // avatar is a versioned URL, so a new upload changes it and clients can cache each version forever.
+// Includes the companion: callers sending a person to someone who isn't their friend (suggestions, requests, invite
+// previews) use strangerUser instead, since companions and items are friends-only.
 export const publicUser = (u: User): PublicUser => ({
   id: u.id, name: u.name, area: u.area, color: u.color, fictional: u.fictional,
   avatar: u.avatarVersion ? `/api/avatar?id=${encodeURIComponent(u.id)}&v=${u.avatarVersion}` : null,
+  companion: u.companion ? { ...u.companion } : null,
 });
+/** A person as a non-friend sees them: name and photo only. */
+export const strangerUser = (u: User): PublicUser => ({ ...publicUser(u), companion: null });
 /** People who can sign in and be planned with. Seeded demo people are fictional: they vouch for places but have no agent. */
 export const isLive = (u: User | undefined) => !!u && !u.fictional;
 export const firstName = (u: User) => u.name.split(' ')[0];

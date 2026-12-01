@@ -11,6 +11,7 @@ import { go } from '@/nav';
 import { useStore, useAction, store } from '@/store';
 import { type } from '@/theme';
 import WelcomeScreen from './welcome';
+import CompanionSetup from '@/screens/CompanionSetup';
 
 export default function ChatScreen() {
   const { S, pending } = useStore();
@@ -19,6 +20,8 @@ export default function ChatScreen() {
   const count = S?.chat.length ?? 0;
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 0); }, [count, pending]);
   if (!S) return null;
+  // Onboarding: step 1 creates the companion, step 2 is taste (the welcome screen until Phase 4 replaces it).
+  if (!S.me.companion) return <CompanionSetup />;
   if (!S.me.onboarded && !store.ui.skipWelcome) return <WelcomeScreen />;
 
   const latest = latestByPlan(S.chat);

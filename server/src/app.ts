@@ -147,6 +147,8 @@ export function createApp({ store, engine = new Engine(store), authenticate }: {
         case '/api/block': result = engine.block(id, target); break;
         case '/api/unblock': result = engine.unblock(id, target); break;
         case '/api/report': result = engine.report(id, input); break;
+        case '/api/companion': result = engine.setCompanion(id, input); break;
+        case '/api/companion/equip': result = engine.equip(id, input.itemId); break;
         case '/api/facts': {
           assert(Object.hasOwn(store.data.places, String(input.placeId)), 'Place not found.', 404);
           // Each lookup can be a paid search-grounding call.

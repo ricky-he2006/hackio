@@ -45,6 +45,19 @@ export function buildSeed(raw: Row): State {
     if (users[a] && users[b]) { users[a].friends.push(b); users[b].friends.push(a); }
   }
   for (const user of Object.values(users)) user.friends = [...new Set(user.friends)];
+  // Demo people get a companion and a few items so friend profiles have something to show. The four main accounts
+  // start without one: creating it is onboarding step 1.
+  const SPECIES = ['blob', 'bear', 'bunny', 'frog', 'duck', 'pup'] as const, COLORS = ['#B79CFF', '#FFD666', '#79D18A', '#9CC8FF', '#F6A8CC', '#FFB86B'];
+  const NAMES = ['Bean', 'Mochi', 'Pip', 'Taro', 'Nori', 'Biscuit', 'Juniper', 'Pickle', 'Clover', 'Waffle', 'Sprout', 'Olive'];
+  const ACCESSORIES = [null, 'acc-shades', 'acc-cap', 'acc-headphones', 'acc-beanie'], BACKGROUNDS = ['bg-lavender', 'bg-disco', 'bg-sunny', 'bg-park', 'bg-stage'];
+  Object.values(users).filter(u => u.fictional).forEach((u, i) => {
+    const accessory = ACCESSORIES[i % ACCESSORIES.length], background = BACKGROUNDS[(i * 2) % BACKGROUNDS.length];
+    u.companion = { name: NAMES[i % NAMES.length], species: SPECIES[i % SPECIES.length], color: COLORS[(i * 5) % COLORS.length], accent: '#FF6F59', accessory, background };
+    const at = '2026-11-01T12:00:00.000Z';
+    u.items = [{ itemId: 'bg-lavender', source: 'starter', detail: null, earnedAt: at }, { itemId: 'bg-disco', source: 'starter', detail: null, earnedAt: at }];
+    for (const id of [accessory, background]) if (id && !u.items.some(o => o.itemId === id))
+      u.items.push({ itemId: id, source: id === 'acc-beanie' || id === 'bg-park' ? 'achievement' : 'shop', detail: id === 'acc-beanie' ? 'Unlocked: 10 climbing sessions' : id === 'bg-park' ? 'Unlocked: 10 new places' : null, earnedAt: at });
+  });
   const places: Record<string, Place> = Object.create(null);
   for (const p of raw.Places as Row[]) places[p.place_id] = { id: p.place_id, name: p.name, category: p.category, area: p.area, address: p.address,
     tags: p.search_tags.split(',').filter(Boolean), source: p.source_url, hours: p.opening_hours || null, price: p.price_usd ? Number(p.price_usd) : null, provenance: 'Workbook venue; details unverified' };

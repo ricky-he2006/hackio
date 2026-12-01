@@ -2,7 +2,7 @@
 -- Run with: supabase test db. Works on an empty or a seeded database: fixtures use their own ids and roll back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(48);
 
 -- Four people: Ana and Ben are friends, Cal is Ben's friend but a stranger to Ana, Dee is a stranger to everyone.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -41,6 +41,15 @@ insert into public.chat_messages (id, user_id, role, text) values ('m-ana', '000
 insert into public.server_state (key, value) values ('rls-test', '[]');
 insert into public.media (kind, id, type, data) values ('avatar', '00000000-0000-0000-0000-00000000000a', 'image/png', '\x89');
 
+-- Companions for everyone; Cal also joins Ben's sent plan, so Ana and Cal now share a plan without being friends.
+insert into public.companions (user_id, name, species, color) values
+  ('00000000-0000-0000-0000-00000000000a', 'Pip', 'bear', '#B79CFF'), ('00000000-0000-0000-0000-00000000000b', 'Mochi', 'bunny', '#F6A8CC'),
+  ('00000000-0000-0000-0000-00000000000c', 'Zed', 'duck', '#FFD666'), ('00000000-0000-0000-0000-00000000000d', 'Rex', 'pup', '#9CC8FF');
+insert into public.user_items (user_id, item_id, source) values
+  ('00000000-0000-0000-0000-00000000000a', 'bg-disco', 'starter'), ('00000000-0000-0000-0000-00000000000b', 'bg-disco', 'starter'),
+  ('00000000-0000-0000-0000-00000000000c', 'bg-disco', 'starter'), ('00000000-0000-0000-0000-00000000000d', 'bg-disco', 'starter');
+insert into public.plan_participants (plan_id, user_id, rsvp) values ('plan-sent', '00000000-0000-0000-0000-00000000000c', 'pending');
+
 -- The signup trigger made profiles and private contexts.
 select is((select count(*)::int from public.profiles where id::text like '00000000-0000-0000-0000-00000000000_'), 4, 'signup trigger creates a profile per auth user');
 select is((select count(*)::int from public.private_context where user_id::text like '00000000-0000-0000-0000-00000000000_'), 4, 'signup trigger creates a private context per auth user');
@@ -67,6 +76,11 @@ select results_eq('select id from public.chat_messages', $$values ('m-ana')$$, '
 select is_empty('select * from public.server_state', 'server state is server-only');
 select is_empty('select * from public.media', 'media blobs are server-only');
 select isnt_empty('select * from public.places', 'places are readable when signed in');
+select results_eq('select name from public.companions order by name', $$values ('Mochi'), ('Pip'), ('Zed')$$, 'companions: self, friends, and people you share a sent plan with');
+select results_eq('select user_id::text from public.user_items order by user_id', $$values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b')$$, 'items: self and friends only, not plan members');
+select isnt_empty('select * from public.items', 'the catalog is readable');
+select throws_ok($$update public.companions set name = 'Hacked'$$, '42501', null, 'cannot rename a companion directly');
+select throws_ok($$insert into public.user_items (user_id, item_id, source) values ('00000000-0000-0000-0000-00000000000a', 'acc-beanie', 'achievement')$$, '42501', null, 'cannot grant yourself an item');
 
 -- Writes always go through the server.
 select throws_ok($$insert into public.takes (id, user_id, place_id, quote, rating, date) values ('x', '00000000-0000-0000-0000-00000000000a', 'p1', 'q', 5, 'd')$$, '42501', null, 'cannot insert takes directly');
@@ -89,6 +103,7 @@ select results_eq('select id from public.takes', $$values ('t-dee')$$, 'a strang
 select is_empty($$select * from public.free_busy('00000000-0000-0000-0000-00000000000b', '2026-12-01', '2026-12-31')$$, 'free/busy: strangers get nothing');
 select is_empty('select * from public.plans', 'a stranger sees no plans');
 select is_empty('select * from public.take_comments', 'a stranger sees no comments');
+select results_eq('select name from public.companions', $$values ('Rex')$$, 'a stranger sees only their own companion');
 
 -- A pending request makes both people visible to each other (so the request can be shown), nothing more.
 reset role;

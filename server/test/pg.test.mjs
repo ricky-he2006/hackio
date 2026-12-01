@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { PgStore, toRows, canonical } from '../src/store/pg.ts';
 import { Engine, nextSaturday } from '../src/engine/engine.ts';
+import { DEFAULT_ITEMS } from '../src/engine/catalog.ts';
 
 const url = process.env.TEST_DATABASE_URL;
 const opts = { skip: !url && 'TEST_DATABASE_URL not set (start the local Supabase stack to run this)' };
@@ -20,6 +21,8 @@ test('every engine write survives a restart unchanged (full state round trip)', 
   e.settings(a, { budget: 40, days: ['Saturday', 'Sunday'], start: '17:00', end: '23:30', dietary: 'vegetarian preferred' });
   e.settings(b, { budget: 40, days: ['Saturday', 'Sunday'], start: '17:00', end: '23:30' });
   e.calendarBlock(a, { date: nextSaturday(), start: '12:00', end: '13:00', title: 'Lunch shift' });
+  e.setCompanion(a, { name: 'Pip', species: 'frog', color: '#79D18A' }); e.equip(a, 'bg-disco');
+  e.grantItem(a, 'acc-cap', 'reward', 'Weekly reward'); e.equip(a, 'acc-cap');
   const place = Object.values(e.d.places).find(p => /restaurant/i.test(p.category) && p.hours === null);
   const take = e.review(a, { placeId: place.id, rating: 9, quote: 'round trip quote', tags: ['cozy'] });
   e.savePlace(b, place.id);
@@ -43,6 +46,8 @@ test('every engine write survives a restart unchanged (full state round trip)', 
   const reloaded = second.data.plans.find(p => p.id === planId);
   assert.equal(reloaded.state, 'invited'); assert.deepEqual(reloaded.participants, [a, b]); assert.equal(reloaded.rsvps[a], 'in');
   assert.equal(second.data.users[a].private.budget, 40);
+  assert.deepEqual(second.data.users[a].companion, { name: 'Pip', species: 'frog', color: '#79D18A', accent: '#FF6F59', accessory: 'acc-cap', background: 'bg-disco' });
+  assert.equal(second.data.users[a].items.find(i => i.itemId === 'acc-cap').detail, 'Weekly reward');
   assert.equal(second.data.users[a].calendar[0].title, 'Lunch shift');
   assert.ok(second.data.users[a].friends.includes(b));
   assert.deepEqual(second.data.reviews.find(r => r.id === take.id).likes, [b]);
@@ -75,4 +80,13 @@ test('a negotiation interrupted by a restart comes back as needs-decision, never
   t.after(() => after.close());
   const p = after.data.plans.find(x => x.id === id);
   assert.equal(p.state, 'needs_decision'); assert.match(p.issue, /interrupted/);
+});
+
+test('the item catalog in the database matches the copy the tests use', opts, async t => {
+  const store = new PgStore(url);
+  t.after(() => store.close());
+  const rows = await store.sql`select id, kind, name, tier, rarity, price, how_earned, art, sort from public.items order by kind, sort`;
+  const fromDb = rows.map(r => ({ id: r.id, kind: r.kind, name: r.name, tier: r.tier, rarity: r.rarity, price: r.price, howEarned: r.how_earned, art: r.art, sort: r.sort }));
+  const expected = DEFAULT_ITEMS.map(({ startsAt, endsAt, ...i }) => i).sort((a, b) => a.kind.localeCompare(b.kind) || a.sort - b.sort);
+  assert.deepEqual(fromDb, expected);
 });

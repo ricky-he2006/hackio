@@ -1,18 +1,20 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import type { Place, Review, User } from '@/api/types';
+import type { OwnedItem, Place, Review, User } from '@/api/types';
 import { openCrew } from '@/actions';
 import { PlaceTag, Quote, useColor } from '@/components/blocks';
 import { Content, Screen, Titlebar } from '@/components/chrome';
 import { friendActions, report } from '@/lib/safety';
+import { CompanionTile, speciesName } from '@/components/Companion';
+import { ItemGrid } from '@/components/items';
 import { Av, Btn, Card, Col, Pill, Row, Score, T } from '@/components/ui';
 import { ago, canPlan } from '@/lib/format';
 import { goPlace } from '@/nav';
 import { store } from '@/store';
 import { colors, font, type } from '@/theme';
 
-interface Profile { user: User; stats: { been: number; wantToTry: number; friends: number }; been: Place[]; wantToTry: Place[]; reviews: (Review & { author: User; place?: Place })[] }
+interface Profile { user: User; stats: { been: number; wantToTry: number; friends: number }; been: Place[]; wantToTry: Place[]; reviews: (Review & { author: User; place?: Place })[]; items?: OwnedItem[] }
 
 export default function FriendProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,11 +40,20 @@ export default function FriendProfileScreen() {
       <Content gap={16}>
         <Card bg={colors.purple} pad="pad" gap={10}>
           <Row gap={12}>
-            <Av user={p.user} size={56} bg={color(p.user)} />
-            <View><T style={type.h21}>{p.user.name}</T><T style={type.meta}>{p.stats.been} Been · {p.stats.wantToTry} Want to try · {p.stats.friends} Friends</T></View>
+            {p.user.companion ? <CompanionTile companion={p.user.companion} catalog={store.snap.S?.catalog} size={88} /> : <Av user={p.user} size={56} bg={color(p.user)} />}
+            <View style={{ flex: 1 }}>
+              <T style={type.h21}>{p.user.name}</T>
+              {p.user.companion ? <T style={[type.body14, font('body', 600)]}>with <T style={font('body', 700)}>{p.user.companion.name}</T> the {speciesName(p.user.companion.species)}</T> : null}
+              <T style={type.meta}>{p.stats.been} Been · {p.stats.wantToTry} Want to try · {p.stats.friends} Friends</T>
+            </View>
           </Row>
           {canPlan(p.user) ? <Btn variant="primary" size="h44" onPress={() => openCrew({ friends: [p.user.id] })}>Plan something together</Btn> : <T style={type.meta}>Demo profile · demo people vouch for places but can’t be invited.</T>}
         </Card>
+        {p.user.companion && p.items?.length ? (
+          <Card pad="pad16" gap={8}>
+            <ItemGrid companion={p.user.companion} catalog={store.snap.S?.catalog || []} owned={p.items} />
+          </Card>
+        ) : null}
         {list(p.been, 'Been')}
         {list(p.wantToTry, 'Want to try')}
         <Col gap={8}>
