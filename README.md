@@ -24,6 +24,81 @@ In the demo toolbar, enter the password once and choose **Log in all four**. Eac
 
 Data persists in `data/disco.sqlite` between restarts. The database and `.env` are ignored by Git. Share source and `data/seed.json`; each teammate gets an independent database on first run. To start a separate rehearsal without changing your main database, set `DB_PATH=data/rehearsal.sqlite` before launching.
 
+## iOS app and v1 API
+
+The v1 app lives in `apps/mobile` (Expo / React Native, iOS first) and talks to the API in `server/` (TypeScript on Node). Everything is stored in Supabase Postgres, with Row Level Security on every table. The plan and current state are in [docs/PLAN.md](docs/PLAN.md) and [docs/STATUS.md](docs/STATUS.md); product rules and the decisions made along the way are in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+### Setup (local)
+
+Needs Node 22.18+, Docker (or OrbStack), the [Supabase CLI](https://supabase.com/docs/guides/local-development), and Xcode for the iOS build.
+
+```sh
+supabase start                       # local Postgres, Auth, Studio; applies supabase/migrations
+supabase status -o env               # API_URL, DB_URL, SECRET_KEY, PUBLISHABLE_KEY for the next step
+cp .env.example .env                 # fill in the "Required locally" variables below
+
+cd server && npm install
+npm run seed                         # demo data (local only); `npm run seed -- --reset` starts over
+npm run dev                          # API on PORT (3001), restarts on changes
+
+cd ../apps/mobile && npm install     # then create apps/mobile/.env.local (below)
+npm run ios                          # builds the dev client and opens the iOS Simulator
+```
+
+`apps/mobile/.env.local` (gitignored):
+
+```sh
+EXPO_PUBLIC_API_URL=http://127.0.0.1:3001
+EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<PUBLISHABLE_KEY from supabase status>
+EXPO_PUBLIC_DEV_EMAIL_LOGIN=1        # development only: demo email sign-in
+```
+
+**Demo data.** The seed creates 36 people (4 you can sign in as, the rest fictional and unable to sign in), places, and takes. On top of that:
+- Ricky, Aditya and Arnav get companions wearing items, three weeks of habit check-ins (replayed through the real rewards code, so their coins, streaks, bars, rewards and achievements are genuine), welcome coins, a reward waiting, and a first taste file.
+- Ricky hosts a confirmed dinner this Saturday, and Aditya has a proposal waiting for approval.
+- Daniel starts fresh, to show onboarding.
+
+Sign in on the login screen's demo section with `DEMO_PASSWORD`. Running the API while re-seeding isn't safe: stop it first, since it writes its in-memory state back.
+
+**Checks.** `supabase test db` (Row Level Security), `cd server && npm run check` (set `TEST_DATABASE_URL` for the Postgres tests: rewards, notifications, account deletion), `cd apps/mobile && npm run check`.
+
+### Environment variables
+
+All live in the root `.env` (described line by line in `.env.example`), except the `EXPO_PUBLIC_` ones, which go in `apps/mobile/.env.local`. Never put a secret in an `EXPO_PUBLIC_` variable: those are bundled into the app.
+
+| Variable | Needed for | Notes |
+|---|---|---|
+| `PORT`, `HOST` | API | 3001 for the v1 API locally |
+| `SUPABASE_URL` | API, seed | Required. Local: `http://127.0.0.1:54321` |
+| `DATABASE_URL` | API, seed | Required. Server-only (bypasses RLS) |
+| `SUPABASE_SECRET_KEY` | Seed, account deletion | Required. Server-only |
+| `SUPABASE_JWT_SECRET` | Legacy projects only | Leave empty; sessions are checked against the project's JWKS |
+| `TEST_DATABASE_URL` | Tests | The local `DATABASE_URL`, to run the Postgres tests |
+| `DEMO_PASSWORD` | Seed | Password for the four demo accounts |
+| `TASTE_KEY` | Taste, calendars | Required. 32 random bytes, base64; encrypts taste files and OAuth tokens |
+| `AGENT_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `NVIDIA_API_KEY`, `NVIDIA_MODEL`, `ENABLE_WEB_SEARCH` | Companion and agents | Optional. `local` runs deterministic agents with no model |
+| `GOOGLE_MAPS_EMBED_KEY`, `GOOGLE_PLACES_KEY` | Place pages | Optional |
+| `ALLOWED_HOSTS`, `ALLOWED_ORIGINS`, `PUBLIC_URL` | Deployment | Hostnames served, dev web origins, public base URL for guest RSVP links |
+| `SUPABASE_AUTH_EXTERNAL_APPLE_CLIENT_ID`, `_SECRET` | Sign in with Apple | Also needs `APPLE_TEAM_ID` at build time |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `_SECRET` | Sign in with Google | Scopes: openid, email, profile |
+| `PINTEREST_CLIENT_ID`, `_SECRET`, `_REDIRECT_URI`, `PINTEREST_READ_SECRET` | Taste from Pinterest | Read-only scopes |
+| `LASTFM_ENABLED` | Last.fm stub | Leave off |
+| `GOOGLE_CALENDAR_CLIENT_ID`, `_SECRET`, `_REDIRECT_URI`, `GOOGLE_CALENDAR_WEBHOOK_URL` | Google Calendar | Scopes: calendar.events and calendar.freebusy only |
+| `EXPO_ACCESS_TOKEN` | Push | Optional; only with Expo's enhanced push security |
+| `APPLE_TEAM_ID` | App build | Signing: Apple sign-in, push, share extension |
+| `EAS_PROJECT_ID` | App build | Expo push tokens are issued for it |
+| `SHARE_EXTENSION` | App build | `1` includes the share extension in unsigned simulator builds; set for `expo prebuild` and `expo start` |
+| `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | App | Public values only |
+| `EXPO_PUBLIC_DEV_EMAIL_LOGIN` | App, development | Demo email sign-in; never in a release build |
+| `DATA_KEY` | Original web app only | |
+
+### What needs real accounts
+
+Without credentials, everything runs locally with the demo sign-in. These need accounts and a signed build to test for real: Sign in with Apple and Google, Pinterest, Google Calendar (OAuth and change notifications), push delivery to a device, and the share extension on a phone. See [docs/STATUS.md](docs/STATUS.md).
+
+The original web app below still runs from the repo root (`npm start`) until the v1 cut-over is finished.
+
 ## Connect real models and web lookup
 
 Copy `.env.example` to `.env` and set the provider and keys locally. Never commit keys.

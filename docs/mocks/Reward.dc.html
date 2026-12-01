@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pick your reward</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&amp;family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Caveat:wght@600;700&amp;display=swap">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0}
+a{color:#1D1A2F}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; background: #FFFFFF; color: #1D1A2F; font-family: 'Hanken Grotesk', system-ui, sans-serif; padding: 48px 16px 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center">
+<span style="transform: rotate(-3deg); background: #FFD666; border: 2px solid #1D1A2F; border-radius: 99px; padding: 2px 12px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em">WEEKLY REWARD</span>
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 32px; line-height: 34px; letter-spacing: -0.02em">Pick one for Pip</h1>
+<p style="margin: 0; font-size: 15px; color: #5E5873">Picked from what you've been into.</p>
+</div>
+<div style="flex: 1; display: flex; align-items: center; justify-content: center">
+<sc-for list="{{options}}" as="o" hint-placeholder-count="3">
+<button onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" aria-label="{{o.title}}" style="position: relative; z-index: {{o.z}}; width: {{o.w}}px; height: {{o.h}}px; margin: 0 {{o.m}}px; transform: rotate({{o.rot}}deg); border: 2px solid #1D1A2F; border-radius: 20px; background: {{o.bg}}; box-shadow: {{o.shadow}}; padding: 14px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; font: inherit; color: #1D1A2F; flex: none">
+<dc-import name="Companion" species="bear" color="#B79CFF" accessory="{{o.acc}}" accent="{{o.accent}}" size="{{o.size}}" hint-size="80px,80px"></dc-import>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: {{o.fs}}px; line-height: 1.1">{{o.title}}</span>
+<span style="font-size: 12px; color: #4A4558">{{o.why}}</span>
+</button>
+</sc-for>
+</div>
+<p style="margin: 0; text-align: center; font-size: 13px; color: #5E5873">Tap a card to bring it forward</p>
+<a href="You.dc.html" style="height: 54px; border: 2px solid #1D1A2F; border-radius: 14px; background: #B79CFF; box-shadow: 4px 4px 0 #1D1A2F; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; text-decoration: none; color: #1D1A2F">Claim {{title}}</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { pick: 1 }; }
+renderVals() {
+const opts = [
+{ acc: 'cap', accent: '#79D18A', title: 'Ball cap', why: 'Lots of outdoors' },
+{ acc: 'headphones', accent: '#9CC8FF', title: 'Headphones', why: 'You play guitar' },
+{ acc: 'shades', accent: '#1D1A2F', title: 'Shades', why: 'Concert season' }
+];
+const p = this.state.pick;
+return {
+title: opts[p].title,
+options: opts.map((o, i) => {
+const on = i === p;
+return { ...o, pressed: String(on), z: on ? 2 : 1, w: on ? 180 : 116, h: on ? 270 : 196, m: on ? -14 : 0,
+rot: on ? 0 : (i < p || (i === 0 && p !== 0) ? -6 : 6), bg: on ? '#F1EBFF' : '#FFFDF7',
+shadow: on ? '5px 5px 0 #1D1A2F' : '2px 2px 0 #1D1A2F', size: on ? 130 : 72, fs: on ? 22 : 15,
+pick: () => this.setState({ pick: i }) };
+})
+};
+}
+}
+</script>
+</body>
+</html>

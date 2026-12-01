@@ -1,0 +1,22 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-11-30T20:31:44Z"},"title":"Disco v1 mocks","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":390,"h":844,"title":"Onboarding · Create your companion","is_interactive":true},
+"TasteConnect.dc.html":{"x":470,"y":0,"w":390,"h":844,"title":"Onboarding · Show us your taste"},
+"Companion.dc.html":{"x":940,"y":0,"w":160,"h":160,"title":"Companion (component)"},
+"Chat.dc.html":{"x":0,"y":1264,"w":390,"h":844,"title":"Chat · Companion proposes a plan"},
+"Calendar.dc.html":{"x":470,"y":1264,"w":390,"h":844,"title":"Adventures › Calendar · Tentative holds"},
+"HoldDetail.dc.html":{"x":940,"y":1264,"w":390,"h":844,"title":"Hold detail · Approve + invitees"},
+"You.dc.html":{"x":0,"y":2528,"w":390,"h":844,"title":"You · Companion, habits, progress"},
+"CheckIn.dc.html":{"x":470,"y":2528,"w":390,"h":844,"title":"Habits · One-tap check-in"},
+"Reward.dc.html":{"x":940,"y":2528,"w":390,"h":844,"title":"Reward · Pick 1 of 3","is_interactive":true},
+"Shop.dc.html":{"x":1410,"y":2528,"w":390,"h":844,"title":"Shop · Coins + achievements"},
+"Taste.dc.html":{"x":0,"y":3792,"w":390,"h":844,"title":"You › Taste profile (taste.md)"}
+},
+"order":["Main.dc.html","TasteConnect.dc.html","Companion.dc.html","Chat.dc.html","Calendar.dc.html","HoldDetail.dc.html","You.dc.html","CheckIn.dc.html","Reward.dc.html","Shop.dc.html","Taste.dc.html"],
+"notes":{
+"t1":{"x":0,"y":-300,"text":"Onboarding","kind":"title1","maxW":1100},
+"t2":{"x":0,"y":964,"text":"Plans + calendar","kind":"title1","maxW":1330},
+"t3":{"x":0,"y":2228,"text":"Habits + rewards","kind":"title1","maxW":1800},
+"t4":{"x":0,"y":3492,"text":"Taste","kind":"title1","maxW":800}
+},
+"designSystems":[]}

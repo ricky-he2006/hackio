@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&amp;family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Caveat:wght@600;700&amp;display=swap">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0}
+a{color:#1D1A2F}
+.rail{scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; background: #FFFFFF; color: #1D1A2F; font-family: 'Hanken Grotesk', system-ui, sans-serif; display: flex; flex-direction: column">
+<header style="height: 64px; flex: none; padding: 0 16px; display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #1D1A2F">
+<a href="You.dc.html" aria-label="Back" style="width: 44px; height: 44px; border-radius: 99px; border: 2px solid #1D1A2F; background: #FFFDF7; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D1A2F" stroke-width="2.5" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></a>
+<h1 style="margin: 0; flex: 1; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 26px">Shop</h1>
+<span aria-label="340 coins" style="display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 18px"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#FFD666" stroke="#1D1A2F" stroke-width="2"></circle><circle cx="12" cy="12" r="5.5" fill="none" stroke="#1D1A2F" stroke-width="2"></circle></svg>340</span>
+</header>
+<div style="flex: 1; min-height: 0; overflow: hidden; padding: 14px 0; display: flex; flex-direction: column; gap: 14px">
+<div style="margin: 0 16px; display: flex; border: 2px solid #1D1A2F; border-radius: 99px; padding: 3px; gap: 2px; font-size: 14px">
+<span style="flex: 1; height: 34px; border-radius: 99px; background: #1D1A2F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700">Coins</span>
+<span style="flex: 1; height: 34px; display: flex; align-items: center; justify-content: center; font-weight: 600">Achievements</span>
+<span style="flex: 1; height: 34px; display: flex; align-items: center; justify-content: center; font-weight: 600">Shop+</span>
+</div>
+<div class="rail" style="display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 14px 16px 10px; scroll-padding: 0 16px">
+<sc-for list="{{items}}" as="it" hint-placeholder-count="3">
+<div style="position: relative; flex: none; width: 112px; height: 214px; scroll-snap-align: start; border: 2px solid #1D1A2F; border-radius: 16px; background: {{it.bg}}; box-shadow: 3px 3px 0 #1D1A2F; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+<sc-if value="{{it.seasonal}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; top: -11px; left: 8px; transform: rotate(-3deg); background: #FF6F59; border: 2px solid #1D1A2F; border-radius: 99px; padding: 0 6px; font-size: 10px; font-weight: 800">SEASONAL</span></sc-if>
+<div style="flex: 1; display: flex; align-items: center; justify-content: center"><dc-import name="Companion" species="bear" color="#B79CFF" accessory="{{it.acc}}" accent="{{it.accent}}" size="80" hint-size="80px,80px"></dc-import></div>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 14px; text-align: center; line-height: 17px">{{it.name}}</span>
+<span style="border: 2px solid #1D1A2F; border-radius: 99px; padding: 0 8px; font-size: 11px; font-weight: 800; background: {{it.tierBg}}">{{it.tier}}</span>
+<button style="align-self: stretch; height: 36px; margin-top: 4px; border: 2px solid #1D1A2F; border-radius: 10px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; gap: 4px; font: inherit; font-weight: 800; font-size: 14px; color: #1D1A2F"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#FFD666" stroke="#1D1A2F" stroke-width="2"></circle><circle cx="12" cy="12" r="5.5" fill="none" stroke="#1D1A2F" stroke-width="2"></circle></svg>{{it.price}}</button>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: center; gap: 6px" aria-hidden="true">
+<sc-for list="{{dots}}" as="d" hint-placeholder-count="6"><span style="width: {{d.w}}px; height: 8px; border-radius: 99px; border: 2px solid #1D1A2F; background: {{d.bg}}"></span></sc-for>
+</div>
+<div style="margin: 0 16px; display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase">Earn it, can't buy it</span>
+<div style="border: 2px dashed #1D1A2F; border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px">
+<span style="width: 36px; height: 36px; flex: none; border: 2px solid #1D1A2F; border-radius: 99px; background: #E4E1DA; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1D1A2F" stroke-width="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 018 0v4"></path></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 15px">Duo: matching jackets</b><span style="font-size: 13px; color: #5E5873">5 plans with one friend</span></span>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const tiers = { Seasonal: '#9CC8FF', Common: '#E4E1DA', Uncommon: '#9CC8FF', Rare: '#F6A8CC' };
+const it = [
+{ acc: 'beanie', accent: '#9CC8FF', name: 'Snow beanie', tier: 'Seasonal', price: '400', seasonal: true, bg: '#DDEFFC' },
+{ acc: 'headphones', accent: '#FFD666', name: 'Studio cans', tier: 'Uncommon', price: '250', seasonal: false, bg: '#FFFDF7' },
+{ acc: 'cap', accent: '#FF6F59', name: 'Red cap', tier: 'Common', price: '100', seasonal: false, bg: '#FFFDF7' },
+{ acc: 'shades', accent: '#1D1A2F', name: 'Shades', tier: 'Common', price: '100', seasonal: false, bg: '#FFFDF7' },
+{ acc: 'cap', accent: '#B79CFF', name: 'Tour cap', tier: 'Uncommon', price: '250', seasonal: false, bg: '#FFFDF7' },
+{ acc: 'headphones', accent: '#F6A8CC', name: 'Gold cans', tier: 'Rare', price: '600', seasonal: false, bg: '#FFFDF7' }
+];
+return {
+items: it.map((x) => ({ ...x, tierBg: tiers[x.tier] })),
+dots: [0, 1].map((i) => ({ w: i === 0 ? 22 : 8, bg: i === 0 ? '#1D1A2F' : '#FFFFFF' }))
+};
+}
+}
+</script>
+</body>
+</html>

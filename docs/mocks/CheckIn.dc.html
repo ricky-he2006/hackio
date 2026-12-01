@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Checked in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&amp;family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Caveat:wght@600;700&amp;display=swap">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0}
+a{color:#1D1A2F}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #DCD3EC; color: #1D1A2F; font-family: 'Hanken Grotesk', system-ui, sans-serif; display: flex; flex-direction: column; justify-content: flex-end">
+<div style="flex: 1; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 0; position: relative">
+<span style="position: absolute; top: 120px; left: 40px; transform: rotate(-8deg); font-family: 'Caveat', cursive; font-weight: 700; font-size: 30px">nice one!</span>
+<span style="position: absolute; top: 96px; right: 44px; width: 18px; height: 18px; background: #FFD666; border: 2px solid #1D1A2F; transform: rotate(20deg)"></span>
+<span style="position: absolute; top: 170px; right: 80px; width: 12px; height: 12px; border-radius: 99px; background: #FF6F59; border: 2px solid #1D1A2F"></span>
+<span style="position: absolute; top: 200px; left: 70px; width: 14px; height: 14px; background: #79D18A; border: 2px solid #1D1A2F; transform: rotate(45deg)"></span>
+<div style="margin-bottom: -18px; position: relative; z-index: 1"><dc-import name="Companion" species="bear" color="#B79CFF" accessory="beanie" accent="#FF6F59" size="150" hint-size="150px,150px"></dc-import></div>
+</div>
+<div style="flex: none; background: #FFFFFF; border-top: 2px solid #1D1A2F; border-radius: 24px 24px 0 0; padding: 26px 16px 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 28px; line-height: 30px">Climbing: logged!</h1>
+<p style="margin: 0; font-size: 15px; color: #5E5873">With Aditya and Arnav · Vertical Adventures</p>
+</div>
+<div style="display: flex; justify-content: center; gap: 28px; font-size: 22px; font-weight: 800">
+<span aria-label="Plus 30 coins" style="display: flex; align-items: center; gap: 6px"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#FFD666" stroke="#1D1A2F" stroke-width="2"></circle><circle cx="12" cy="12" r="5.5" fill="none" stroke="#1D1A2F" stroke-width="2"></circle></svg>+30</span>
+<span aria-label="Climbing streak 7" style="display: flex; align-items: center; gap: 6px"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1.2 4.2 6 6.4 6 12a6 6 0 01-12 0c0-3 1.8-5 3.2-6.2 0 2 .8 3.4 2.2 3.4 0-3.8-1-6 .6-9.2z" fill="#FF6F59" stroke="#1D1A2F" stroke-width="2" stroke-linejoin="round"></path></svg>7</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<b style="font-size: 14px">Weekly reward</b>
+<div style="display: flex; gap: 4px" role="img" aria-label="6 of 7 check-ins">
+<sc-for list="{{week}}" as="s" hint-placeholder-count="7"><span style="flex: 1; height: 16px; border: 2px solid #1D1A2F; border-radius: 5px; background: {{s.bg}}"></span></sc-for>
+</div>
+</div>
+<div style="position: relative; border: 2px solid #1D1A2F; border-radius: 14px; background: #F1EBFF; padding: 10px 12px; display: flex; align-items: center; gap: 10px">
+<span style="position: absolute; top: -11px; right: 12px; transform: rotate(4deg); background: #79D18A; border: 2px solid #1D1A2F; border-radius: 99px; padding: 0 8px; font-size: 11px; font-weight: 800">ACHIEVEMENT</span>
+<span style="width: 40px; height: 40px; flex: none; border: 2px solid #1D1A2F; border-radius: 99px; background: #FFD666; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D1A2F" stroke-width="2.2" aria-hidden="true"><path d="M12 3l2.6 5.5 6 .8-4.4 4.2 1 6-5.2-2.8-5.2 2.8 1-6L3.4 9.3l6-.8z"></path></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 15px">On a Roll</b><span style="font-size: 13px; color: #4A4558">7-day streak</span></span>
+</div>
+<div style="display: flex; gap: 8px">
+<button style="flex: 1; height: 50px; border: 2px solid #1D1A2F; border-radius: 12px; background: #FFFDF7; font: inherit; font-weight: 700; font-size: 15px; color: #1D1A2F">Rate the spot</button>
+<a href="You.dc.html" style="flex: 1; height: 50px; border: 2px solid #1D1A2F; border-radius: 12px; background: #B79CFF; box-shadow: 3px 3px 0 #1D1A2F; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; text-decoration: none; color: #1D1A2F">Done</a>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return { week: Array.from({ length: 7 }, (_, i) => ({ bg: i < 6 ? '#B79CFF' : '#FFFFFF' })) }; }
+}
+</script>
+</body>
+</html>

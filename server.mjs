@@ -17,6 +17,9 @@ export function limiter(max, windowMs) {
 // A DNS-rebinding page reaches loopback under its own hostname; only names we serve are accepted.
 const allowedHosts = new Set(['localhost', '127.0.0.1', '[::1]', ...(process.env.ALLOWED_HOSTS || '').split(',').map(h => h.trim().toLowerCase()).filter(Boolean)]);
 const hostAllowed = host => allowedHosts.has(String(host || '').toLowerCase().replace(/:\d+$/, ''));
+// Extra browser origins allowed to call the API (exact match, comma-separated). Off by default; for the Expo web
+// preview during development, e.g. ALLOWED_ORIGINS=http://localhost:8081. Native apps send no Origin header.
+const allowedOrigins = new Set((process.env.ALLOWED_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean));
 // Routes that can reach a paid model or search provider.
 const modelRoutes = new Set(['/api/chat', '/api/adventure-draft', '/api/facts', '/api/plans', '/api/plans/revise']);
 const json = (res, status, value) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(value)); };
@@ -63,7 +66,10 @@ export function createApp({ store = new Store(), engine = new Engine(store) } = 
         assert(file.startsWith(publicDir + sep), 'Not found.', 404);
         try { assert((await stat(file)).isFile(), 'Not found.', 404); const data = await readFile(file); res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' }); res.end(req.method === 'HEAD' ? undefined : data); return; } catch { throw new AppError('Not found.', 404); }
       }
-      if (req.method !== 'GET' && req.headers.origin) assert(req.headers.origin === `http://${req.headers.host}` || req.headers.origin === `https://${req.headers.host}`, 'Cross-origin request rejected.', 403);
+      const extraOrigin = req.headers.origin && allowedOrigins.has(req.headers.origin);
+      if (extraOrigin) { res.setHeader('Access-Control-Allow-Origin', req.headers.origin); res.setHeader('Vary', 'Origin'); }
+      if (extraOrigin && req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' }); return res.end(); }
+      if (req.method !== 'GET' && req.headers.origin && !extraOrigin) assert(req.headers.origin === `http://${req.headers.host}` || req.headers.origin === `https://${req.headers.host}`, 'Cross-origin request rejected.', 403);
       if (url.pathname === '/api/health') return json(res, 200, { ok: true, ...providerStatus(), defaultPassword: store.defaultPassword });
       // Public so the login screen can show faces before sign-in. Only stored, signature-checked images are served.
       // Signed URL instead of a login header (image requests can't send one); see Engine.reviewPhotoUrl.

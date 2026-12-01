@@ -1,0 +1,24 @@
+{
+  "name": "disco-server",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=../.env src/index.ts",
+    "dev": "node --watch --env-file-if-exists=../.env src/index.ts",
+    "seed": "node --env-file-if-exists=../.env src/seed-db.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'test/**/*.test.mjs'",
+    "check": "tsc --noEmit && npm test"
+  },
+  "dependencies": {
+    "jose": "^6.2.19",
+    "postgres": "^4.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
