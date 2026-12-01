@@ -40,7 +40,10 @@ export interface User {
   saved: string[]; savedAt?: Record<string, string>; hiddenMatches?: Record<string, number>;
   onboarded?: boolean; proactive: ProactiveSettings; avatarVersion?: string | null; lastQuery?: string;
   companion?: Companion | null; items?: OwnedItem[];
+  notify?: NotifyPrefs;
 }
+/** Push preferences. Times are local (America/New_York in v1). */
+export interface NotifyPrefs { enabled: boolean; digestTime: string; quietStart: string; quietEnd: string; todayReminders: boolean; habitReminders: boolean; habitTime: string }
 
 export interface Place {
   id: string; name: string; category: string; area: string; address: string; tags: string[];

@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import type { ProactiveSettings, PublicUser, User } from './types.ts';
 
 export const uid = () => randomBytes(10).toString('hex');
+/** Overnight quiet hours by default; habit reminders are opt-in. */
+export const notifyDefaults = () => ({ enabled: true, digestTime: '18:00', quietStart: '22:00', quietEnd: '08:00', todayReminders: true, habitReminders: false, habitTime: '19:00' });
 export const proactiveDefaults = (): ProactiveSettings => ({
   enabled: false,
   shareSavedPlaces: false,

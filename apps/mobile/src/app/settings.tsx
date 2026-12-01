@@ -1,4 +1,4 @@
-/** Settings: private agent context, proactive planning, blocked people. */
+/** Settings: your name, private agent context, proactive planning, notifications, calendars, blocked people, account. */
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { sendChat } from '@/actions';
@@ -9,8 +9,9 @@ import { unblock } from '@/lib/safety';
 import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect } from 'expo-router';
 import { appleEnabled, appleSupported, disableApple, enableApple } from '@/lib/appleCalendar';
+import { pushStatus, registerPush, unregisterPush, type PushStatus } from '@/lib/push';
 import { cap, colorOf, firstRaw } from '@/lib/format';
-import { back, tab } from '@/nav';
+import { back, go, tab } from '@/nav';
 import { useStore, useAction, store } from '@/store';
 import { font, type } from '@/theme';
 
@@ -63,6 +64,62 @@ function CalendarsCard() {
   );
 }
 
+type Notify = { enabled: boolean; digestTime: string; quietStart: string; quietEnd: string; todayReminders: boolean; habitReminders: boolean; habitTime: string };
+const DEVICE: Record<PushStatus, string> = {
+  on: 'On for this phone',
+  off: 'Not allowed on this phone yet',
+  blocked: 'Turned off in iOS Settings for Disco',
+  unavailable: 'This build can’t receive pushes (needs a signed build). Settings still apply.',
+};
+
+/** Pushes: the server holds them for quiet hours, sends at most two a day from your companion, and backs off from
+ *  kinds you ignore. Rewards are never pushed. */
+function NotificationsCard() {
+  const act = useAction();
+  const [n, setN] = useState<Notify | null>(null);
+  const [device, setDevice] = useState<PushStatus | null>(null);
+  useFocusEffect(useCallback(() => { store.api<{ settings: Notify }>('/notify').then(r => setN(r.settings)).catch(() => {}); pushStatus().then(setDevice).catch(() => setDevice('unavailable')); }, []));
+  if (!n) return null;
+  const save = (patch: Partial<Notify>) => { const next = { ...n, ...patch }; setN(next); void act(async () => { setN(await store.api<Notify>('/notify/settings', patch)); })(); };
+  return (
+    <Card radius={16} pad="pad16" sh={4} gap={14}>
+      <T style={type.eyebrow}>Notifications</T>
+      <Row gap={10}>
+        <T style={[type.meta, { flex: 1 }]}>{device ? DEVICE[device] : ' '}</T>
+        {device === 'off' ? <Pill variant="primary" onPress={act(async () => setDevice(await registerPush(true)))}>Allow</Pill> : null}
+      </Row>
+      <CheckRowInput on={n.enabled} onPress={() => save({ enabled: !n.enabled })} title="Push notifications" detail="Invitations and cancellations from friends arrive right away. Everything else waits for your digest." />
+      {n.enabled ? (
+        <>
+          <Labeled label="Daily digest at"><DateTimeField mode="time" label="Daily digest at" value={n.digestTime} onChange={v => save({ digestTime: v })} /></Labeled>
+          <Row gap={10}>
+            <Labeled label="Quiet from" style={{ flex: 1 }}><DateTimeField mode="time" label="Quiet from" value={n.quietStart} onChange={v => save({ quietStart: v })} /></Labeled>
+            <Labeled label="Until" style={{ flex: 1 }}><DateTimeField mode="time" label="Quiet until" value={n.quietEnd} onChange={v => save({ quietEnd: v })} /></Labeled>
+          </Row>
+          <CheckRowInput on={n.todayReminders} onPress={() => save({ todayReminders: !n.todayReminders })} title="Plans happening today" detail="A reminder a few hours before." />
+          <CheckRowInput on={n.habitReminders} onPress={() => save({ habitReminders: !n.habitReminders })} title="Habit reminders" detail="Only when a habit still has room this week. Off unless you turn it on." />
+          {n.habitReminders ? <Labeled label="Habit reminder at"><DateTimeField mode="time" label="Habit reminder at" value={n.habitTime} onChange={v => save({ habitTime: v })} /></Labeled> : null}
+        </>
+      ) : null}
+      <T style={type.meta}>At most two a day from your companion. If you keep ignoring one kind, it comes less often. Rewards show up in the app, never as a push.</T>
+    </Card>
+  );
+}
+
+function NameCard() {
+  const { S } = useStore();
+  const act = useAction();
+  const [name, setName] = useState(S!.me.name);
+  const changed = name.trim() !== S!.me.name;
+  return (
+    <Card pad="pad" gap={10}>
+      <Labeled label="Your name"><Input value={name} onChangeText={setName} maxLength={40} autoCapitalize="words" /></Labeled>
+      {changed ? <Btn onPress={act(async () => { await store.api('/name', { name }); await store.refresh(); store.showToast('Name saved.'); })}>Save name</Btn> : null}
+      <T style={type.meta}>Friends see this on plans, takes, and invites.</T>
+    </Card>
+  );
+}
+
 export default function SettingsScreen() {
   const { S } = useStore();
   const act = useAction();
@@ -75,6 +132,7 @@ export default function SettingsScreen() {
     <Screen>
       <Titlebar title="Settings" size="t30" />
       <Content gap={16}>
+        <NameCard />
         <Card radius={16} pad="pad16" sh={4} gap={16}>
           <Row gap={8}><LockIcon /><T style={type.eyebrow}>Only you and your agent</T></Row>
           <Labeled label="Usual budget per outing ($)"><Input keyboardType="number-pad" value={f.budget} onChangeText={v => setF({ ...f, budget: v })} /></Labeled>
@@ -121,6 +179,7 @@ export default function SettingsScreen() {
             <Pill onPress={act(async () => { await store.api('/temporary/clear', {}); await store.refresh(); store.showToast('Cleared.'); })}>Clear them</Pill>
           </Card>
         ) : null}
+        <NotificationsCard />
         <CalendarsCard />
         {S.blocked?.length ? (
           <Card pad="pad" gap={10}>
@@ -137,8 +196,11 @@ export default function SettingsScreen() {
         ) : null}
         <Row between>
           <T style={type.meta}>{S.provider.provider === 'local' ? 'Local demo agents (not an LLM)' : `Agent: ${S.provider.provider}`}</T>
-          <Pill onPress={act(async () => { try { await store.api('/logout', {}); } finally { await store.logoutLocal(); } })}>Log out</Pill>
+          <Pill onPress={act(async () => { try { await unregisterPush(); await store.api('/logout', {}); } finally { await store.logoutLocal(); } })}>Log out</Pill>
         </Row>
+        <Card pad="pad" row gap={10} onPress={() => go('/account-delete')} accessibilityLabel="Delete account">
+          <T style={[type.body15, font('body', 700), { flex: 1 }]}>Delete account</T><ChevronIcon />
+        </Card>
       </Content>
     </Screen>
   );

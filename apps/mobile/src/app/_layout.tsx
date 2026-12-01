@@ -11,6 +11,7 @@ import LoginScreen from '@/screens/Login';
 import { StoreProvider, useStore } from '@/store';
 import { ShareIntake } from '@/components/ShareReceiver';
 import { syncApple } from '@/lib/appleCalendar';
+import { listenForTaps, registerPush } from '@/lib/push';
 import { colors, font, fontFiles, type } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -22,11 +23,16 @@ function AppleSync() {
   useEffect(() => { const sub = RNAppState.addEventListener('change', st => { if (st === 'active') void syncApple(S).catch(() => {}); }); return () => sub.remove(); }, [S]);
   return null;
 }
+/** Push: re-register silently when already allowed (tokens can change), and open whatever notification was tapped. */
+function Push() {
+  useEffect(() => { void registerPush(false).catch(() => {}); return listenForTaps(); }, []);
+  return null;
+}
 function Gate() {
   const { ready, token, S } = useStore();
   if (!ready) return <Boot />;
   if (!token || !S) return <LoginScreen />;
-  return <><AppleSync /><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.white } }} /></>;
+  return <><AppleSync /><Push /><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.white } }} /></>;
 }
 /** `.boot`: the wordmark while the session loads. */
 function Boot() {

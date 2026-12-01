@@ -4,10 +4,12 @@
 import { withEntitlementsPlist, type ConfigPlugin } from 'expo/config-plugins';
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
-// Expo applies expo-apple-authentication's plugin automatically once the package is installed, and that plugin always
-// writes the entitlement. Without a team, take it back out so the simulator build needs no signing.
+// Expo applies expo-apple-authentication's and expo-notifications' plugins once the packages are installed, and they
+// write entitlements (Sign in with Apple, push). Without a team, take them back out so the simulator build needs no
+// signing; push then can't get a device token, and the app says so in Settings.
 const withoutAppleSignIn: ConfigPlugin = config => withEntitlementsPlist(config, c => {
   delete c.modResults['com.apple.developer.applesignin'];
+  delete c.modResults['aps-environment'];
   return c;
 });
 
@@ -22,12 +24,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     plugins: [
       ...(config.plugins || []),
       ...(team ? ['expo-apple-authentication'] : []),
+      ['expo-notifications', { color: '#B79CFF' }] as [string, Record<string, unknown>],
       ...(shareExtension ? [['expo-share-intent', {
         iosActivationRules: { NSExtensionActivationSupportsWebURLWithMaxCount: 1, NSExtensionActivationSupportsWebPageWithMaxCount: 1, NSExtensionActivationSupportsText: true },
         iosShareExtensionName: 'Disco Share', disableAndroid: true,
       }] as [string, Record<string, unknown>]] : []),
     ],
-    extra: { ...config.extra, appleSignIn: !!team, shareExtension },
+    extra: { ...config.extra, appleSignIn: !!team, shareExtension, push: !!team, eas: { projectId: process.env.EAS_PROJECT_ID || undefined } },
   };
   return team ? base : withoutAppleSignIn(base);
 };

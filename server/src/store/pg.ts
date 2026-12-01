@@ -7,6 +7,7 @@
 import postgres, { type Sql } from 'postgres';
 import type { Block, Report, State, Store, StoredImage, User, Weekday } from '../engine/types.ts';
 import { proactiveDefaults } from '../engine/util.ts';
+import { nameProblem } from '../engine/names.ts';
 
 type Row = Record<string, unknown>;
 interface TableSpec { name: string; key: string[]; json?: string[] }
@@ -18,7 +19,7 @@ const TABLES: TableSpec[] = [
   { name: 'friend_requests', key: ['id'] },
   { name: 'blocks', key: ['blocker_id', 'blocked_id'] },
   { name: 'reports', key: ['id'] },
-  { name: 'private_context', key: ['user_id'], json: ['context', 'temporary', 'pending_memory', 'proactive', 'hidden_matches'] },
+  { name: 'private_context', key: ['user_id'], json: ['context', 'temporary', 'pending_memory', 'proactive', 'hidden_matches', 'notify'] },
   { name: 'busy_blocks', key: ['id'] },
   { name: 'companions', key: ['user_id'] },
   { name: 'user_items', key: ['user_id', 'item_id'] },
@@ -51,7 +52,7 @@ export function toRows(d: State): Map<string, Map<string, Row>> {
   for (const u of users) {
     put('profiles', { id: u.id, name: u.name, area: u.area || '', color: u.color || 'purple', fictional: !!u.fictional, onboarded: !!u.onboarded, avatar_version: u.avatarVersion || null });
     put('private_context', { user_id: u.id, context: u.private, temporary: u.temporary || {}, pending_memory: u.pendingMemory || null, proactive: u.proactive,
-      last_query: u.lastQuery || null, hidden_matches: u.hiddenMatches || {} });
+      last_query: u.lastQuery || null, hidden_matches: u.hiddenMatches || {}, notify: u.notify || {} });
     for (const f of u.friends) if (d.users[f]) put('friendships', { user_id: u.id, friend_id: f });
     if (u.companion) { const c = u.companion; put('companions', { user_id: u.id, name: c.name, species: c.species, color: c.color, accent: c.accent, accessory: c.accessory, background: c.background }); }
     for (const o of u.items || []) if (!d.items || d.items[o.itemId]) put('user_items', { user_id: u.id, item_id: o.itemId, source: o.source, detail: o.detail, earned_at: o.earnedAt });
@@ -173,7 +174,10 @@ export class PgStore implements Store {
   }
 
   /** Bring a user who signed up since startup into the working state. Returns false when no profile exists. */
+  /** Accounts being deleted: a request still carrying their session must not load them back in. */
+  gone = new Set<string>();
   async ensureUser(id: string): Promise<boolean> {
+    if (this.gone.has(id)) return false;
     if (this.data.users[id]) return true;
     const [p] = await this.sql`select * from public.profiles where id = ${id}`;
     if (!p) return false;
@@ -184,6 +188,8 @@ export class PgStore implements Store {
     // Mark as written so the first save doesn't rewrite rows that are already there.
     const rows = toRows({ ...this.data, users: { [id]: u }, places: {}, reviews: [], plans: [], requests: [], blocks: [], reports: [] } as State);
     for (const [table, map] of rows) for (const [k, row] of map) if (table !== 'server_state') this.written.get(table)!.set(k, canonical(row));
+    // Names from Apple/Google sign-up go through the same filter as typed names (after the snapshot, so it's written).
+    if (nameProblem(u.name, { max: 40 }) !== null) { u.name = 'New friend'; this.save(); }
     return true;
   }
 
@@ -272,6 +278,7 @@ function userFrom(p: Row, c: Row | undefined): User {
     temporary: (c?.temporary as User['temporary']) || {}, pendingMemory: (c?.pending_memory as User['pendingMemory']) || null,
     proactive: { ...proactiveDefaults(), ...((c?.proactive as object) || {}) },
     ...(c?.last_query ? { lastQuery: c.last_query as string } : {}), hiddenMatches: (c?.hidden_matches as Record<string, number>) || {},
+    ...(c?.notify && Object.keys(c.notify as object).length ? { notify: c.notify as User['notify'] } : {}),
   };
 }
 const group = (rows: Row[], key: string) => { const m = new Map<string, Row[]>(); for (const r of rows) { const k = r[key] as string; if (!m.has(k)) m.set(k, []); m.get(k)!.push(r); } return m; };

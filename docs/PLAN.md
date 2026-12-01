@@ -110,8 +110,9 @@ The web app uses plain CSS, not Tailwind, so per the brief we **do not** use Nat
 - [x] Reward picker (`Reward` mock); 8 data-driven starter achievements, Duo and Plus One paired
 
 ### Phase 7 — Notifications + safety
-- [ ] Expo push; daily digest; quiet hours; opt-in reminders; ignore back-off; 2/day cap
-- [ ] Name filters; invite rate limits; companion output safety check
+- [x] Expo push (server decides; app registers after an explicit Allow); daily digest at a chosen time; quiet hours (default 22:00–08:00); plan-today and opt-in habit reminders; back-off after 3 ignored; companion pushes capped at 2/day; friend invites, requests and cancellations immediate
+- [x] Name filter for display names (typed and from Apple/Google sign-up); daily invite limits (friend requests, plan invitations); safety check on companion chat replies and model-written taste lines
+- [x] Account deletion (typed confirmation; removes Google holds, taste data, photos, the person from everyone's state, then the auth user, cascading through every table)
 
 ### Phase 8 — Polish + verification
 - [ ] Side-by-side check of every mocked screen

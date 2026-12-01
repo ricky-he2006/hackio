@@ -8,6 +8,7 @@ import type { RewardsService } from './rewards/service.ts';
 import { Engine, AppError, assert, clean, validDate, validTime } from './engine/engine.ts';
 import { providerStatus } from './engine/providers.ts';
 import type { Plan, Store, StoredImage } from './engine/types.ts';
+import type { NotifyService } from './notify/service.ts';
 
 /** Fixed-window counters. Keys are user ids or socket addresses; the map is pruned so it cannot grow without bound. */
 export function limiter(max: number, windowMs: number) {
@@ -73,10 +74,12 @@ function rsvpHtml(v: ReturnType<Engine['guestView']>, token: string) {
 type MediaStore = Store & { loadMedia?: (kind: 'avatar' | 'review_photo', id: string) => Promise<StoredImage | null> };
 const sendImage = (res: ServerResponse, image: StoredImage, cache: string) => { res.writeHead(200, { 'content-type': image.type, 'content-length': image.data.length, 'cache-control': cache }); res.end(image.data); };
 
-export function createApp({ store, engine = new Engine(store), authenticate, taste, calendar, rewards }: { store: MediaStore; engine?: Engine; authenticate: Authenticate; taste?: TasteService; calendar?: CalendarService; rewards?: RewardsService }) {
+export function createApp({ store, engine = new Engine(store), authenticate, taste, calendar, rewards, notify, deleteAuthUser }: { store: MediaStore; engine?: Engine; authenticate: Authenticate; taste?: TasteService; calendar?: CalendarService; rewards?: RewardsService; notify?: NotifyService; deleteAuthUser?: (id: string) => Promise<void> }) {
   const factsLimit = rateLimiter(10, 60_000), mediaLimit = rateLimiter(60, 60_000), avatarLimit = rateLimiter(10, 60_000), socialLimit = rateLimiter(30, 60_000), streams = new Map<string, number>();
   const modelCalls = limiter(20, 60_000), writes = limiter(120, 60_000);
   const rsvpPage = limiter(60, 60_000), guestAdds = limiter(30, 24 * 3600_000);
+  // Invitations: new friend requests and people invited to plans, per day (accepting and declining aren't limited).
+  const friendAsks = limiter(40, 24 * 3600_000), planInvites = limiter(60, 24 * 3600_000), deletions = limiter(3, 3600_000);
   const tasteImports = limiter(10, 24 * 3600_000), tasteShares = limiter(100, 24 * 3600_000), tasteCalls = limiter(30, 60_000);
   const server = http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer');
@@ -165,6 +168,7 @@ export function createApp({ store, engine = new Engine(store), authenticate, tas
         if (url.pathname === '/api/quickrate') return json(res, 200, engine.quickPicks(id));
         if (url.pathname === '/api/recommend') return json(res, 200, engine.recommend(id, url.searchParams.get('q') || 'restaurants'));
         if (url.pathname === '/api/rewards') { assert(rewards, 'Not found.', 404); return json(res, 200, await rewards.overview(id)); }
+        if (url.pathname === '/api/notify') return json(res, 200, { settings: engine.notifyPrefs(id), recent: notify ? await notify.recent(id) : [] });
         if (url.pathname === '/api/rewards/ledger') { assert(rewards, 'Not found.', 404); return json(res, 200, await rewards.ledger(id)); }
         if (url.pathname === '/api/calendar/status') { assert(calendar, 'Not found.', 404); return json(res, 200, await calendar.status(id)); }
         if (url.pathname === '/api/calendar/week') { assert(calendar, 'Not found.', 404); return json(res, 200, await calendar.week(id, url.searchParams.get('start'))); }
@@ -188,6 +192,8 @@ export function createApp({ store, engine = new Engine(store), authenticate, tas
       const limit = url.pathname === '/api/calendar/apple/busy' ? 400_000 : url.pathname === '/api/taste/letterboxd/import' ? 2_200_000 : url.pathname === '/api/review-photo' ? 600_000 : upload ? 300_000 : 24000;
       const input = await body(req, limit); let result: unknown = { ok: true };
       const target = typeof input.userId === 'string' ? input.userId : '';
+      if (url.pathname === '/api/friends' && input.accept !== true && input.decline !== true) assert(friendAsks.hit(id), 'That’s a lot of friend requests for one day. Try again tomorrow.', 429);
+      if (url.pathname === '/api/plans/approve' || (url.pathname === '/api/plans/invitee' && input.add === true)) assert(planInvites.hit(id), 'That’s a lot of invitations for one day. Try again tomorrow.', 429);
       switch (url.pathname) {
         case '/api/logout': break; // Sessions live in Supabase Auth; the app signs out there.
         case '/api/chat': result = await engine.chat(id, input); break;
@@ -234,6 +240,30 @@ export function createApp({ store, engine = new Engine(store), authenticate, tas
         case '/api/taste/pinterest/start': result = taste!.pinterestStart(id); break;
         case '/api/taste/share': result = await taste!.share(id, input); break;
         case '/api/taste/disconnect': result = await taste!.disconnect(id, input.source); break;
+        case '/api/name': result = engine.setName(id, input.name); break;
+        case '/api/notify/settings': result = engine.notifySettings(id, input); break;
+        case '/api/notify/register': assert(notify, 'Not found.', 404); result = await notify.register(id, input.token, input.platform); break;
+        case '/api/notify/unregister': assert(notify, 'Not found.', 404); result = await notify.unregister(id, input.token); break;
+        case '/api/notify/opened': assert(notify, 'Not found.', 404); result = await notify.opened(id, input.id); break;
+        case '/api/account/delete': {
+          // Typed confirmation, so a stray tap can't do it. Then: take Disco's holds off Google, remove the person from
+          // everyone's state, and delete the auth user, which cascades through every table.
+          assert(deletions.hit(id), 'Try again in a bit.', 429);
+          assert(String(input.confirm || '').trim().toUpperCase() === 'DELETE', 'Type DELETE to confirm.');
+          assert(deleteAuthUser, 'Account deletion isn’t set up on this server.', 501);
+          if (calendar) await calendar.disconnect(id, 'google').catch(() => {});
+          if (taste) await taste.deleteAll(id).catch(() => {});
+          const photos = engine.d.reviews.filter(r => r.userId === id && r.photoVersion).map(r => r.id);
+          (store as { gone?: Set<string> }).gone?.add(id);
+          engine.deleteUser(id);
+          await (store as { idle?: () => Promise<void> }).idle?.();
+          await deleteAuthUser(id);
+          // Photos aren't tied to the profile row, so they're removed here.
+          for (const r of photos) store.removeReviewPhoto(r);
+          store.removeAvatar(id);
+          result = { deleted: true };
+          break;
+        }
         case '/api/companion/equip': result = engine.equip(id, input.itemId); break;
         case '/api/facts': {
           assert(Object.hasOwn(store.data.places, String(input.placeId)), 'Place not found.', 404);

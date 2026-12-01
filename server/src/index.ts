@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { PgCalendarRepo } from './calendar/repo.ts';
 import { CalendarService } from './calendar/service.ts';
 import { RewardsService } from './rewards/service.ts';
+import { NotifyService } from './notify/service.ts';
 
 const store = await PgStore.open();
 const authenticate = supabaseAuth({ ensureUser: id => store.ensureUser(id) });
@@ -28,12 +29,22 @@ setInterval(() => engine.expireInvites(), 60_000).unref();
 const rewards = new RewardsService(store.sql, engine);
 calendar.habitsFor = id => rewards.remaining(id);
 rewards.start();
-const { server } = createApp({ store, engine, authenticate, taste, calendar, rewards });
+const notify = new NotifyService(store.sql, engine);
+notify.habitsFor = id => rewards.remaining(id);
+notify.start();
+// Account deletion removes the Supabase auth user (needs the server-only secret key); every table cascades from it.
+const deleteAuthUser = async (id: string) => {
+  const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) throw new Error('SUPABASE_SECRET_KEY is not set, so accounts can’t be deleted. See .env.example.');
+  const res = await fetch(`${url.replace(/\/$/, '')}/auth/v1/admin/users/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { apikey: key, authorization: `Bearer ${key}` } });
+  if (!res.ok && res.status !== 404) throw new Error(`Deleting the auth user failed (${res.status}).`);
+};
+const { server } = createApp({ store, engine, authenticate, taste, calendar, rewards, notify, deleteAuthUser });
 const port = Number(process.env.PORT || 3000), host = process.env.HOST || '127.0.0.1';
 server.listen(port, host, async () => {
   console.log(`Disco API ready: http://${host}:${port}  (agent mode: ${providerStatus().provider})`);
   const check = await checkProvider();
   if (check.ok === false) console.warn(`Agent mode: ${check.provider} is FAILING (${check.error}). Agents will use local rules until calls succeed.`);
 });
-const shutdown = async () => { taste.stop(); calendar.stop(); rewards.stop(); server.close(); await store.close(); process.exit(0); };
+const shutdown = async () => { taste.stop(); calendar.stop(); rewards.stop(); notify.stop(); server.close(); await store.close(); process.exit(0); };
 process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);

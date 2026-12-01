@@ -4,6 +4,7 @@
  *
  *  With a model configured, it summarizes the signals into fixed fields (never free markdown); every field is cleaned
  *  and capped, and pinned/suppressed lines are applied afterwards in code. Without one, a deterministic summary is used. */
+import { unsafe } from '../engine/safety.ts';
 import { cleanLine, lineKey, normalizeDoc, type Phase, type Section, type TasteDoc } from './doc.ts';
 import type { Signal } from './repo.ts';
 
@@ -108,7 +109,8 @@ export async function summarize(ev: Evidence, prior: TasteDoc, model: Summarize 
         placesRated: ev.takes.slice(0, 80).map(t => ({ category: t.category, tags: t.tags.slice(0, 4), rating: t.rating })), statedInterests: ev.interests, social: ev.social,
       };
       const out = await model(PROMPT, input, 'taste', SCHEMA);
-      if (out && Array.isArray(out.core)) return normalizeDoc(out);
+      // Model lines are checked like any companion output; an unsafe line is dropped, never shown.
+      if (out && Array.isArray(out.core)) { const d = normalizeDoc(out); for (const k of ['core', 'dislikes', 'social', 'personality'] as const) d[k] = d[k].filter(l => !unsafe(l)); d.phases = d.phases.filter(p => !unsafe(`${p.label} ${p.note}`)); return d; }
     } catch { /* fall back below */ }
   }
   return localSummary(ev, prior, now);

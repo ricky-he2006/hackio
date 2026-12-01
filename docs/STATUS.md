@@ -1,6 +1,6 @@
 # Disco v1 — Status
 
-_Last updated: Dec 1, 2026 · end of Phase 6_
+_Last updated: Dec 1, 2026 · end of Phase 7_
 
 ## Done
 
@@ -67,6 +67,13 @@ To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root
 - **Achievements:** 8 data-driven ones (Regular, Devoted, Well-Rounded, Wanderer, Duo, Crew, Plus One, On a Roll), several unlocking achievement-only items; Duo and Plus One reward both people.
 - **Verified on the iOS Simulator:** added a shared habit through the form, checked in (CheckIn sheet), filled the weekly bar and claimed a reward (Reward screen), and bought an item in the shop with demo coins (ledger shows the spend, item owned). Each compared side by side with its mock. Tests: 164 server, 65 RLS, 8 app.
 
+### Phase 7: notifications and safety
+- **Push, decided on the server:** invitations, friend requests, cancellations and "can't make it" go out right away, held only by quiet hours (default 10pm–8am). Proposals waiting on you are batched into one daily digest at your chosen time ("2 plans to review"). Plans happening today get a reminder about three hours before. Habit reminders are opt-in. Your companion sends at most two a day, and a kind you ignore three times in a row backs off (2, 4, then 8 days). Rewards are never pushed. Every push is logged with a dedupe key and claimed before sending, so nothing goes out twice.
+- **Settings:** a Notifications card (on/off, digest time, quiet hours, today and habit reminders), your display name, and Delete account. Permission is asked only when you tap Allow.
+- **Safety:** display names go through the same filter as companion names, including names from Apple/Google sign-up. Daily limits: 40 friend requests and 60 plan invitations. Companion chat replies and model-written taste lines are checked (slurs, sexual terms, links, contact details, prompt leaks) and replaced or dropped if unsafe.
+- **Account deletion:** type DELETE to confirm. It takes Disco's holds off Google Calendar, deletes taste data and photos, removes the person from everyone's state (plans they hosted end; others go on without them), then deletes the auth user, which cascades through every table. An old session can't bring the account back.
+- **Verified on the iOS Simulator:** Settings saved notification preferences to Postgres. A simulated push (`simctl push`) showed as a banner, and tapping it opened You → Habits. The Delete account screen keeps its button disabled until DELETE is typed. Deletion was tested end to end against local Supabase with a throwaway account: auth user, profile and friend request removed; the old token gets 401. Real push delivery needs a signed build with an Apple team and an EAS project id. Tests: 173 server, 69 RLS, 8 app.
+
 ## Known differences from the web app (Phase 1)
 - **Place map:** the Google Maps embed (an iframe) is replaced by the OpenStreetMap snippet. The "Open in Google Maps" link remains.
 - **Dropdowns and time inputs:** `<select>` uses the iOS action sheet. Date and time fields use the native compact picker. Both look different from browser controls by necessity.
@@ -89,7 +96,7 @@ To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root
 - **Guest texts** open Messages with the link; sending was not exercised on the simulator (it has no Messages account).
 
 ## Stubbed or not started
-Phases 7–8 (notifications/safety, polish) are not started.
+Phase 8 (polish) is not started.
 
 ## Manual setup needed (for later phases)
 - Xcode (above), and an Apple Developer account for Sign in with Apple, push, and the share extension.

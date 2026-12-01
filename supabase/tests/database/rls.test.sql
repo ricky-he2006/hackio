@@ -2,7 +2,7 @@
 -- Run with: supabase test db. Works on an empty or a seeded database: fixtures use their own ids and roll back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(65);
+select plan(69);
 
 -- Four people: Ana and Ben are friends, Cal is Ben's friend but a stranger to Ana, Dee is a stranger to everyone.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -54,6 +54,8 @@ insert into public.coin_ledger (user_id, delta, reason, ref) values ('00000000-0
 insert into public.user_achievements (user_id, achievement_id) values ('00000000-0000-0000-0000-00000000000a', 'regular');
 insert into public.calendar_connections (user_id, provider, secret) values ('00000000-0000-0000-0000-00000000000b', 'google', 'enc:v1:tok');
 insert into public.media (kind, id, type, data) values ('avatar', '00000000-0000-0000-0000-00000000000a', 'image/png', '\x89');
+insert into public.push_tokens (token, user_id, platform) values ('ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]', '00000000-0000-0000-0000-00000000000a', 'ios');
+insert into public.notifications_log (user_id, kind, ref, title, body) values ('00000000-0000-0000-0000-00000000000a', 'digest', 'digest:x', '1 plan to review', 'x');
 
 -- Companions for everyone; Cal also joins Ben's sent plan, so Ana and Cal now share a plan without being friends.
 insert into public.companions (user_id, name, species, color) values
@@ -112,6 +114,10 @@ select throws_ok($$insert into public.friendships (user_id, friend_id) values ('
 select results_eq('select name from public.habits order by name', $$values ('Climbing'), ('Private journaling')$$, 'habits: your own');
 select results_eq('select count(*)::int from public.coin_ledger', $$values (1)$$, 'coins: only your own ledger');
 select throws_ok($$insert into public.coin_ledger (user_id, delta, reason, ref) values ('00000000-0000-0000-0000-00000000000a', 1000, 'free money', 'x')$$, '42501', null, 'you cannot give yourself coins');
+select throws_ok('select * from public.push_tokens', '42501', null, 'push tokens: server only, even your own');
+select throws_ok('select * from public.notifications_log', '42501', null, 'notification log: server only');
+select throws_ok($$insert into public.push_tokens (token, user_id, platform) values ('ExponentPushToken[bbbbbbbbbbbbbbbbbbbbbb]', '00000000-0000-0000-0000-00000000000b', 'ios')$$, '42501', null, 'you cannot register a device for someone else');
+select results_eq('select count(*)::int from public.private_context', $$values (0)$$, 'notification settings live in private context, which no client can read');
 select throws_ok($$update public.progress_bars set size = 1$$, '42501', null, 'you cannot change your progress');
 select throws_ok($$insert into public.checkins (habit_id, user_id, day, kind) values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', '2026-12-02', 'done')$$, '42501', null, 'check-ins go through the server');
 

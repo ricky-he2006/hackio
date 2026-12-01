@@ -1,7 +1,8 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { modelJson, providerStatus, searchPlace, googlePlace, venueDetails, placesEnabled, PLACE_MATCH_RULE, type ModelJson, type SearchPlace, type GooglePlace, type VenueDetails } from './providers.ts';
 import type { Candidate, ChatMessage, Companion, Guest, Item, OwnedItem, Species, Facts, LogEntry, Opportunity, Place, Plan, PlanOption, PrivateContext, Review, State, Store, Suggestion, User, Weekday } from './types.ts';
-import { AppError, assert, clean, firstName, isLive, proactiveDefaults, publicUser, strangerUser, uid } from './util.ts';
+import { AppError, assert, clean, firstName, isLive, notifyDefaults, proactiveDefaults, publicUser, strangerUser, uid } from './util.ts';
+import { safeOr } from './safety.ts';
 import { cleanName, nameProblem } from './names.ts';
 import { citeTaste, type TasteDoc } from '../taste/doc.ts';
 export { AppError, assert, clean };
@@ -177,6 +178,8 @@ export class Engine {
   onTake?: (userId: string, reviewId: string, placeId: string) => void;
   /** Two people became friends through one's invite link (Plus One). */
   onReferral?: (inviterId: string, inviteeId: string) => void;
+  /** Something a friend did that should reach this person now (an invitation, a cancellation). NotifyService delivers it. */
+  onPush?: (userId: string, kind: 'invite' | 'cancellation' | 'friend_request', ref: string, title: string, body: string, href: string) => void;
   constructor(store: Store, { delay = 400, model = modelJson, search = searchPlace, lookup = googlePlace, details = venueDetails }: EngineOptions = {}) { this.store = store; this.delay = delay; this.model = model; this.search = search; this.lookup = lookup; this.details = details; this.photoSecret = randomBytes(32); }
   get d(): State { return this.store.data; }
   user(id: string): User { const u = this.d.users[id]; assert(u, 'User not found.', 404); return u; }
@@ -870,6 +873,8 @@ export class Engine {
     p.history.push({ text: revised ? 'Host approved the change; reconfirmations sent' : 'Host approved; invitations sent', at: new Date().toISOString() });
     for (const x of p.participants.filter(x => x !== id)) this.addChat(x, 'agent', revised ? `${this.user(id).name} approved a revised plan. Does the new route work for you?` : `${this.user(id).name} invited you to ${p.option.place.name}. Your agent checked the proposed schedule and allowance.`, { kind: 'plan', planId: p.id });
     for (const x of p.participants.filter(x => x !== id)) this.dietCaveat(x, p);
+    const [ah, am] = p.option.time.split(':').map(Number);
+    for (const x of p.participants.filter(x => x !== id)) this.onPush?.(x, 'invite', `invite:${p.id}:${p.revision}`, `${firstName(this.user(id))} invited you`, `${p.option.place.name}, ${dayOf(p.option.date).slice(0, 3)} ${ah % 12 || 12}${am ? `:${String(am).padStart(2, '0')}` : ''}${ah >= 12 ? 'pm' : 'am'}${revised ? ' (updated)' : ''}`, `plan:${p.id}`);
     this.store.save(); return this.planView(p, id);
   }
   dietCaveat(id: string, p: Plan) {
@@ -883,7 +888,8 @@ export class Engine {
     if (response === 'in') assert(p.participants.every(x => this.check(x, p, p.option).type === 'accept'), 'Availability or requirements changed. Ask for a new proposal before accepting.', 409);
     p.rsvps[id] = response as 'in' | 'out';
     p.history.push({ text: `${this.user(id).name} ${response === 'in' ? 'accepted' : 'declined'}`, at: new Date().toISOString() });
-    if (response === 'out') { p.state = 'needs_decision'; p.issue = `${this.user(id).name} can’t make this proposal. Ask for a change or let the host choose the next step.`; }
+    if (response === 'out') { p.state = 'needs_decision'; p.issue = `${this.user(id).name} can’t make this proposal. Ask for a change or let the host choose the next step.`;
+      this.onPush?.(p.hostId, 'cancellation', `out:${p.id}:${id}:${p.revision}`, `${firstName(this.user(id))} can’t make it`, `${p.title}: your companion has a few other options ready.`, `plan:${p.id}`); }
     else if (p.participants.every(x => p.rsvps[x] === 'in')) { p.state = 'confirmed'; p.history.push({ text: 'Everyone is in. The plan is confirmed.', at: new Date().toISOString() }); }
     this.store.save(); return this.planView(p, id);
   }
@@ -905,7 +911,13 @@ export class Engine {
     p.option = nextOption; p.overrides = nextOverrides; p.changeBy = id;
     p.booking = null; p.history.push({ text: `${this.user(id).name} requested a new proposal`, at: new Date().toISOString() }); this.startNegotiation(p); return { planId: p.id };
   }
-  cancel(id: string, planId: string) { const p = this.planFor(id, planId, true); p.state = 'cancelled'; p.revision++; p.history.push({ text: 'Host cancelled the plan', at: new Date().toISOString() }); this.store.save(); }
+  cancel(id: string, planId: string) {
+    const p = this.planFor(id, planId, true); const wasSent = p.invitedOnce;
+    p.state = 'cancelled'; p.revision++; p.history.push({ text: 'Host cancelled the plan', at: new Date().toISOString() });
+    // Only people who knew about it hear it was cancelled.
+    if (wasSent) for (const x of p.participants.filter(x => x !== id && p.rsvps[x] !== 'out')) this.onPush?.(x, 'cancellation', `cancel:${p.id}`, `${p.title} is off`, `${firstName(this.user(id))} cancelled. Nothing else to do.`, `plan:${p.id}`);
+    this.store.save();
+  }
   book(id: string, planId: string) { const p = this.planFor(id, planId, true); assert(p.state === 'confirmed', 'Everyone must accept first.', 409); p.state = 'booked'; p.booking = { reference: `DEMO-${uid().slice(0, 6).toUpperCase()}`, simulated: true, note: 'Demo confirmation only. No reservation, payment, or calendar sync was made.' }; this.store.save(); return p.booking; }
   /** The host's social call: keep the original plan and go without the person who asked for the change. */
   dropParticipant(id: string, planId: string, userId: string) {
@@ -1095,6 +1107,44 @@ export class Engine {
     owned.push({ itemId, source, detail, earnedAt: new Date().toISOString() });
     return true;
   }
+  notifySettings(id: string, input: Input) {
+    const u = this.user(id), next = { ...notifyDefaults(), ...(u.notify || {}) };
+    for (const k of ['enabled', 'todayReminders', 'habitReminders'] as const) if (input[k] !== undefined) { assert(typeof input[k] === 'boolean', 'Choose on or off.'); next[k] = input[k]; }
+    for (const k of ['digestTime', 'quietStart', 'quietEnd', 'habitTime'] as const) if (input[k] !== undefined) { assert(validTime(input[k]), 'Use a valid time.'); next[k] = input[k]; }
+    u.notify = next; this.store.save(); return { ...next };
+  }
+  notifyPrefs(id: string) { return { ...notifyDefaults(), ...(this.user(id).notify || {}) }; }
+  /** Your display name, as friends see it. Same filter as companion names. */
+  setName(id: string, name: unknown) {
+    const n = cleanName(String(name ?? '')), problem = nameProblem(n, { max: 40 });
+    assert(!problem, (problem || '').replace('Give your companion a name.', 'Add your name.').replace('Friends see this on plans and invites.', 'Friends see this name.'));
+    this.user(id).name = n; this.store.save(); return { name: n };
+  }
+  /** Account deletion: remove the person from everyone's state. The caller then deletes the auth user, which cascades
+   *  through every table. Plans they hosted end; plans they were in go on without them. */
+  deleteUser(id: string) {
+    const u = this.user(id), now = new Date().toISOString();
+    for (const f of u.friends) { const o = this.d.users[f]; if (o) { o.friends = o.friends.filter(x => x !== id); o.proactive.allowedFriends = o.proactive.allowedFriends.filter(x => x !== id); } }
+    for (const p of [...this.d.plans]) {
+      if (p.hostId === id) { this.d.plans.splice(this.d.plans.indexOf(p), 1); for (const o of Object.values(this.d.users)) if (o.threads) delete o.threads[p.id]; continue; }
+      if (!p.participants.includes(id)) continue;
+      p.participants = p.participants.filter(x => x !== id); delete p.rsvps[id]; delete p.overrides[id];
+      if (p.participants.length < 2 && p.state !== 'cancelled') { p.state = 'cancelled'; p.revision++; p.history.push({ text: 'Cancelled: not enough people left', at: now }); }
+      else p.history.push({ text: 'Someone left the plan', at: now });
+    }
+    this.d.reviews = this.d.reviews.filter(r => r.userId !== id);
+    for (const r of this.d.reviews) { r.likes = r.likes.filter(x => x !== id); if (r.comments) r.comments = r.comments.filter(c => c.userId !== id); }
+    this.d.requests = this.d.requests.filter(r => r.from !== id && r.to !== id);
+    this.d.blocks = (this.d.blocks || []).filter(b => b.by !== id && b.target !== id);
+    this.d.reports = (this.d.reports || []).filter(r => r.by !== id).map(r => (r.targetUserId === id ? { ...r, targetUserId: null } : r));
+    this.d.opportunities = this.d.opportunities.filter(o => !o.participants.some(x => x.userId === id));
+    this.d.proactiveNotifications = (this.d.proactiveNotifications || []).filter(n => n.userId !== id);
+    this.d.negotiations = (this.d.negotiations || []).filter(n => n.by !== id && n.friend !== id);
+    this.d.activity = (this.d.activity || []).filter(a => a.userId !== id);
+    delete this.d.users[id];
+    this.store.save();
+    return { deleted: true };
+  }
   /** Either person blocked the other. Blocked people look like strangers who can't be found: no requests, no invites. */
   blocked(a: string, b: string) { return (this.d.blocks || []).some(x => (x.by === a && x.target === b) || (x.by === b && x.target === a)); }
   invitePreview(viewerId: string, inviterId: string) {
@@ -1110,7 +1160,9 @@ export class Engine {
     if (decline) { this.d.requests = this.d.requests.filter(r => !(r.from === target && r.to === id)); this.store.save(); return { ok: true, message: 'Request declined.' }; }
     const u = this.user(id); assert(!u.friends.includes(target), 'You are already friends.');
     if (accept) { const request = this.d.requests.find(r => r.from === target && r.to === id); assert(request, 'Request not found.'); u.friends.push(target); this.user(target).friends.push(id); this.d.requests = this.d.requests.filter(r => r !== request); if (request.via === 'invite') this.onReferral?.(id, target); }
-    else if (!this.d.requests.some(r => r.from === id && r.to === target)) this.d.requests.push({ id: uid(), from: id, to: target, createdAt: new Date().toISOString(), ...(via === 'invite' ? { via: 'invite' as const } : {}) });
+    else if (!this.d.requests.some(r => r.from === id && r.to === target)) {
+      this.onPush?.(target, 'friend_request', `friend:${id}`, `${firstName(u)} wants to be friends`, 'Accept to plan things together.', 'friends');
+      this.d.requests.push({ id: uid(), from: id, to: target, createdAt: new Date().toISOString(), ...(via === 'invite' ? { via: 'invite' as const } : {}) }); }
     this.store.save(); return { ok: true, message: accept ? 'Friend added.' : this.user(target).fictional ? 'Request recorded. This fictional user has no live login.' : 'Friend request sent.' };
   }
   /** Ends a friendship both ways. Their takes, saves, and profile stop being visible; shared plans are left as they are. */
@@ -1353,7 +1405,8 @@ export class Engine {
         if (started && draft) this.addChat(id, 'agent', draft.intro, { kind: 'planStart', planId: started.planId, friends: named.map(x => publicUser(this.user(x))) });
         else this.addChat(id, 'agent', 'Who’s coming? Pick your crew and I’ll round them up. Nothing goes out until you say go.', { kind: 'planDraft', draft: { ...this.planFromText(text, named), query: mentioned?.name || text, friends: named, title: draft?.title || 'Dinner with the crew', placeId: mentioned?.id || null, place: mentioned?.name || null } });
       } else if (intent?.intent === 'chat' && typeof intent.reply === 'string') {
-        this.addChat(id, 'agent', clean(intent.reply, 400));
+        // Model text is checked before anyone sees it; anything unsafe is replaced, never shown.
+        this.addChat(id, 'agent', safeOr(clean(intent.reply, 400), 'I’m not sure how to answer that one. Want a recommendation or to start a plan?'));
       } else if (/^(hi|hey|hello|thanks|thank you)[! .]*$/i.test(text)) {
         this.addChat(id, 'agent', `Hey ${u.name}! Ask for a restaurant, tell me something you loved, or pick friends to start a plan. I’ll ask before remembering a lasting preference.`);
       } else {

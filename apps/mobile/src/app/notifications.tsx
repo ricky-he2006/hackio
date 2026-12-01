@@ -3,7 +3,7 @@ import { markRead } from '@/actions';
 import { Content, Screen, Titlebar } from '@/components/chrome';
 import { Card, EmptyCard, Pill, T } from '@/components/ui';
 import { ago } from '@/lib/format';
-import { go, goPlace, openPlan, tab } from '@/nav';
+import { openHref } from '@/lib/push';
 import { useStore, store } from '@/store';
 import { colors, font, type } from '@/theme';
 
@@ -20,11 +20,7 @@ export default function NotificationsScreen() {
           return (
             <Card key={n.id} pad="rowPad" row gap={10} sh={read ? undefined : 4} onPress={() => {
               markRead([n.unreadKey]);
-              if (n.href?.startsWith('plan:')) openPlan(S.plans, n.href.slice(5));
-              else if (n.href?.startsWith('place:')) goPlace(n.href.slice(6));
-              else if (n.href?.startsWith('opportunity:')) tab('chat');
-              else if (n.href === 'friends') go('/friends');
-              else if (n.href === 'feed') tab('feed');
+              openHref(n.href);
             }}>
               <View style={{ flex: 1 }}>
                 <T style={[type.body15, font('body', 700)]}>{n.title}</T>
