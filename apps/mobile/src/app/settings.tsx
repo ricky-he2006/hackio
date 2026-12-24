@@ -9,7 +9,7 @@ import { unblock } from '@/lib/safety';
 import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect } from 'expo-router';
 import { appleEnabled, appleSupported, disableApple, enableApple } from '@/lib/appleCalendar';
-import { pushStatus, registerPush, unregisterPush, type PushStatus } from '@/lib/push';
+import { pushStatus, registerPush, type PushStatus } from '@/lib/push';
 import { cap, colorOf, firstRaw } from '@/lib/format';
 import { back, go, tab } from '@/nav';
 import { useStore, useAction, store } from '@/store';
@@ -181,6 +181,13 @@ export default function SettingsScreen() {
         ) : null}
         <NotificationsCard />
         <CalendarsCard />
+        <Card pad="pad" row gap={10} onPress={() => go('/taste-sources')} accessibilityLabel="Connections: Letterboxd, Pinterest and more">
+          <View style={{ flex: 1 }}>
+            <T style={[type.body15, font('body', 700)]}>Connections</T>
+            <T style={type.meta12}>Letterboxd, Pinterest and more</T>
+          </View>
+          <ChevronIcon />
+        </Card>
         {S.blocked?.length ? (
           <Card pad="pad" gap={10}>
             <T style={type.eyebrow}>Blocked</T>
@@ -196,7 +203,6 @@ export default function SettingsScreen() {
         ) : null}
         <Row between>
           <T style={type.meta}>{S.provider.provider === 'local' ? 'Local demo agents (not an LLM)' : `Agent: ${S.provider.provider}`}</T>
-          <Pill onPress={act(async () => { try { await unregisterPush(); await store.api('/logout', {}); } finally { await store.logoutLocal(); } })}>Log out</Pill>
         </Row>
         <Card pad="pad" row gap={10} onPress={() => go('/account-delete')} accessibilityLabel="Delete account">
           <T style={[type.body15, font('body', 700), { flex: 1 }]}>Delete account</T><ChevronIcon />

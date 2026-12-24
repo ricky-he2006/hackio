@@ -1,15 +1,16 @@
 /** Screen 8 · Place page. */
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Linking, View } from 'react-native';
+import { Image, Linking, Pressable, View } from 'react-native';
 import { openCrew, toggleSave } from '@/actions';
-import { PlacePhoto, Quote, useColor, useNameOf } from '@/components/blocks';
+import { Quote, useColor, useNameOf } from '@/components/blocks';
 import { Content, IconCircle, Screen } from '@/components/chrome';
-import { BackIcon, CheckIcon } from '@/components/icons';
+import { BackIcon, CaretIcon, CheckIcon } from '@/components/icons';
 import { Av, Btn, Card, Col, LabelPill, Pill, Row, Score, T } from '@/components/ui';
 import { absolute } from '@/api/client';
 import type { PlaceDetail } from '@/api/types';
-import { cap, group, hoursLabel, initials, meta, price, typeTag } from '@/lib/format';
+import { cap, group, initials, meta, price, typeTag } from '@/lib/format';
+import { chooseAction } from '@/lib/safety';
 import { back, go } from '@/nav';
 import { store, useStore, useAction } from '@/store';
 import { colors, font, type } from '@/theme';
@@ -40,7 +41,8 @@ export default function PlaceScreen() {
             <Row top gap={12}>
               <View style={{ flex: 1 }}>
                 <T accessibilityRole="header" style={[type.title, type.t30]}>{p.name}</T>
-                <T style={[type.meta, { marginTop: 4 }]}>{meta([typeTag(p)[0], p.area, price(p), hoursLabel(p)])}</T>
+                <T style={[type.meta, { marginTop: 4 }]}>{meta([typeTag(p)[0], p.area, price(p)])}</T>
+                <Where p={p} google={m?.address} />
               </View>
               <Col gap={4} style={{ alignItems: 'center' }}>
                 <Score value={p.friendScore} size="s62" label="Friend score" />
@@ -72,23 +74,38 @@ export default function PlaceScreen() {
                 </Card>
               )) : <T style={type.meta}>No one in your circle has rated this yet.</T>}
             </Col>
-            <Col gap={8}>
-              <T style={type.eyebrow}>Details</T>
-              {Number.isFinite(p.lat) && p.lat ? <PlacePhoto p={p} action={false} withPhoto={false} style={{ width: '100%', height: 200, borderRadius: 14 }} /> : null}
-              <T style={type.meta}>
-                {p.address || m?.address || (p.area ? `${p.area} · street address not listed` : 'Address not provided')}
-                {p.hours ? `\nListed hours: ${p.hours}` : ''}
-                {!p.address && m?.address && !p.mapEmbed ? <T style={type.meta12}>{'\n'}Address from Google Maps</T> : null}
-              </T>
-              <Row wrap gap={8}>
-                <Pill onPress={() => go(`/facts?placeId=${encodeURIComponent(p.id)}`)}>Check current details</Pill>
-                {p.mapsLink ? <Pill onPress={() => Linking.openURL(p.mapsLink!)}>Open in Google Maps ↗︎</Pill> : null}
-                {p.source && /^https?:/i.test(p.source) ? <Pill onPress={() => Linking.openURL(p.source!)}>Source ↗︎</Pill> : null}
-              </Row>
-            </Col>
+            <Pill accessibilityLabel={`More about ${p.name}`} style={{ alignSelf: 'flex-start' }} onPress={() => chooseAction(p.name, [
+              { label: 'Check current details', run: () => go(`/facts?placeId=${encodeURIComponent(p.id)}`) },
+              ...(p.mapsLink ? [{ label: 'Open in Google Maps', run: () => void Linking.openURL(p.mapsLink!) }] : []),
+              ...(p.source && /^https?:/i.test(p.source) ? [{ label: 'See the source', run: () => void Linking.openURL(p.source!) }] : []),
+            ])}>More<CaretIcon /></Pill>
           </Content>
         )}
       </View>
     </Screen>
+  );
+}
+
+/** The street address under the name. When there's more to say (the full address, listed hours) it opens to show it.
+ *  An address that came from Google says so, as Google asks. */
+function Where({ p, google }: { p: PlaceDetail; google?: string | null }) {
+  const [open, setOpen] = useState(false);
+  const full = p.address || google;
+  if (!full && !p.hours) return null;
+  const street = full ? full.split(',')[0] : 'Listed hours', more = !!p.hours || street !== full || street.length > 30;
+  const fromGoogle = !p.address && !!google;
+  const line = (
+    <Row gap={4}>
+      <T numberOfLines={open ? undefined : 1} style={[type.meta, { flexShrink: 1 }]}>{open && full ? full : street}</T>
+      {fromGoogle && !open ? <T style={type.meta12}>· Google Maps</T> : null}
+      {more ? <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}><CaretIcon /></View> : null}
+    </Row>
+  );
+  return (
+    <View style={{ marginTop: 2 }}>
+      {more ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={full ? `Address: ${open ? full : street}` : 'Listed hours'} hitSlop={8} onPress={() => setOpen(!open)}>{line}</Pressable> : line}
+      {fromGoogle && open ? <T style={type.meta12}>Address from Google Maps</T> : null}
+      {open && p.hours ? <T style={[type.meta, { marginTop: 2 }]}>{full ? 'Hours: ' : ''}{p.hours.split(/;\s*/).join('\n')}</T> : null}
+    </View>
   );
 }

@@ -162,6 +162,13 @@ export function createApp({ store, engine = new Engine(store), authenticate, tas
         if (url.pathname === '/api/profile') return json(res, 200, engine.profile(id, url.searchParams.get('id') || ''));
         if (url.pathname === '/api/invite') return json(res, 200, engine.invitePreview(id, url.searchParams.get('from') || ''));
         if (url.pathname === '/api/catalog') return json(res, 200, engine.catalog(id, url.searchParams.get('q') || ''));
+        if (url.pathname === '/api/scene') {
+          const get = (k: string) => url.searchParams.get(k), edges = ['south', 'west', 'north', 'east'].map(get);
+          assert(edges.every(e => e === null) || edges.every(e => e !== null && e !== '' && Number.isFinite(Number(e))), 'Choose a valid map area.');
+          const [south, west, north, east] = edges.map(Number);
+          assert(edges[0] === null || (south >= -90 && north <= 90 && west >= -180 && east <= 180 && south < north && west < east), 'Choose a valid map area.');
+          return json(res, 200, engine.scene(id, { q: (get('q') || '').slice(0, 80), box: edges[0] === null ? null : { south, west, north, east }, placeId: get('id') || '', kind: get('kind') || '', open: get('open') === '1' }));
+        }
         if (url.pathname === '/api/place') return json(res, 200, engine.place(id, url.searchParams.get('id') || ''));
         // Each lookup can be a paid Places call; the app keeps results for the session, so this only bites on abuse.
         if (url.pathname === '/api/place-media') { assert(mediaLimit(id), 'Too many photo lookups. Try again in a minute.', 429); return json(res, 200, await engine.placeMedia(url.searchParams.get('id') || '')); }

@@ -1,4 +1,4 @@
-/** The v1 item catalog, as inserted by supabase/migrations/20261201000001_companions.sql. The database is the source of
+/** The v1 item catalog, as inserted by the migrations in supabase/migrations (companions, habits_rewards, more_items). The database is the source of
  *  truth in production; this copy seeds MemoryStore for tests, and test/pg.test.mjs checks the two stay identical. */
 import type { Item } from './types.ts';
 
@@ -23,5 +23,14 @@ export const DEFAULT_ITEMS: Item[] = [
   item('acc-star-shades', 'accessory', 'Star shades', 'achievement', null, null, 'Unlocked: On a Roll (7-day streak)', 55, { accessory: 'shades', accent: '#FFD666' }),
   item('bg-gold', 'background', 'Gold hour', 'achievement', null, null, 'Unlocked: Devoted (50 sessions of one habit)', 70),
   item('acc-party-cap', 'accessory', 'Party cap', 'achievement', null, null, 'Unlocked: Plus One (a friend you invited completed a plan with you)', 56, { accessory: 'cap', accent: '#79D18A' }),
+  item('acc-rose-shades', 'accessory', 'Rose shades', 'shop', 'common', 100, 'From the shop', 12, { accessory: 'shades', accent: '#F6A8CC' }),
+  item('acc-sunny-cap', 'accessory', 'Sunny cap', 'shop', 'common', 100, 'From the shop', 22, { accessory: 'cap', accent: '#FFD666' }),
+  item('acc-lilac-beanie', 'accessory', 'Lilac beanie', 'shop', 'common', 100, 'From the shop', 24, { accessory: 'beanie', accent: '#B79CFF' }),
+  item('acc-mint-cans', 'accessory', 'Mint cans', 'shop', 'uncommon', 250, 'From the shop', 32, { accessory: 'headphones', accent: '#79D18A' }),
+  item('acc-ocean-shades', 'accessory', 'Ocean shades', 'shop', 'uncommon', 250, 'From the shop', 34, { accessory: 'shades', accent: '#9CC8FF' }),
+  item('acc-denim-jacket', 'accessory', 'Denim jacket', 'shop', 'rare', 600, 'From the shop', 39, { accessory: 'jacket', accent: '#9CC8FF' }),
+  item('acc-trail-jacket', 'accessory', 'Trail jacket', 'achievement', null, null, 'Unlocked: Explorer (25 new places)', 57, { accessory: 'jacket', accent: '#FF6F59' }),
+  item('acc-encore-cans', 'accessory', 'Encore cans', 'achievement', null, null, 'Unlocked: Encore (30-day streak)', 58, { accessory: 'headphones', accent: '#FF6F59' }),
+  item('acc-bestie-shades', 'accessory', 'Bestie shades', 'achievement', null, null, 'Unlocked: Inseparable (10 plans with one friend)', 59, { accessory: 'shades', accent: '#B79CFF' }),
 ];
 export const catalogMap = () => Object.fromEntries(DEFAULT_ITEMS.map(i => [i.id, { ...i, art: { ...i.art } }]));

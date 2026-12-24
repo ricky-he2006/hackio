@@ -1,19 +1,20 @@
 /** Your profile. Header and tabs follow docs/mocks/You.dc.html; Habits (Phase 6) and Taste (Phase 4) tabs join later,
- *  Tabs: Habits / Been (with Want to try) / Items / Taste. */
+ *  Tabs: Places (Been and Want to try) / Habits (once unlocked) / Items / Taste. */
 import { Linking, Pressable, View } from 'react-native';
 import { PlaceTag } from '@/components/blocks';
 import { Content, IconCircle, Screen, TabBar, styles as chrome } from '@/components/chrome';
-import { BookmarkIcon, CaretIcon, SettingsIcon } from '@/components/icons';
+import { BookmarkIcon, CaretIcon, LogOutIcon, SettingsIcon } from '@/components/icons';
 import { AvatarFace, Card, EmptyCard, Pill, Row, Score, Seg, T } from '@/components/ui';
 import { CompanionTile, speciesName } from '@/components/Companion';
 import { ItemGrid } from '@/components/items';
 import { Coins, HabitRow, RewardsCard } from '@/components/habits';
-import { checkIn, loadRewards, skip, type Rewards } from '@/lib/rewards';
+import { checkIn, habitsUnlocked, loadRewards, skip, type Rewards } from '@/lib/rewards';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { colorOf, group, meta, price, reviewDate } from '@/lib/format';
-import { go, goPlace } from '@/nav';
-import { useStore, store } from '@/store';
+import { go, openPlace } from '@/nav';
+import { confirmLogOut, logOut as endSession } from '@/actions';
+import { useAction, useStore, store } from '@/store';
 import { colors, font, shadow, type } from '@/theme';
 import type { Place, Review } from '@/api/types';
 
@@ -21,11 +22,14 @@ const CATS = ['Eat & Drink', 'Places', 'Live Events', 'Music', 'Movies & TV', 'B
 
 export default function ProfileScreen() {
   const { S } = useStore();
+  const logOut = useAction()(endSession);
   const [rw, setRw] = useState<Rewards | null>(null);
   const [busy, setBusy] = useState(false);
   const reload = useCallback(() => { loadRewards().then(setRw).catch(() => {}); }, []);
   useFocusEffect(reload);
   if (!S) return null;
+  // A link to the Habits tab (calendar, reminder) always works, even before the rewards load.
+  const habits = store.ui.ptab === 'habits' || habitsUnlocked(S.plans, rw);
   type Item = { p: Place; rating?: number; review?: Review };
   const been: Item[] = S.myReviews.map(review => ({ p: review.place, rating: review.rating, review })).filter(x => x.p);
   const want: Item[] = S.savedPlaces.map(p => ({ p }));
@@ -49,15 +53,18 @@ export default function ProfileScreen() {
           <T accessibilityRole="header" style={{ ...font('display', 800, 28), fontSize: 28, lineHeight: 30 }}>{S.me.name}</T>
           {S.me.companion ? <T style={{ ...font('body', 600), fontSize: 14, lineHeight: 18 }}>with <T style={font('body', 700)}>{S.me.companion.name}</T> the {speciesName(S.me.companion.species)}</T> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 2 }}>
-            {rw ? <Pressable accessibilityRole="link" accessibilityLabel={`${rw.balance} coins, open shop`} onPress={() => go('/shop')}><Coins n={rw.balance} /></Pressable> : null}
+            {rw && habits ? <Pressable accessibilityRole="link" accessibilityLabel={`${rw.balance} coins, open shop`} onPress={() => go('/shop')}><Coins n={rw.balance} /></Pressable> : null}
             <T accessibilityRole="link" onPress={() => go('/friends')} style={{ ...font('body', 700), fontSize: 15, lineHeight: 20, textDecorationLine: 'underline' }}>{S.friends.length} friend{S.friends.length === 1 ? '' : 's'}</T>
           </View>
         </View>
-        <IconCircle label="Settings and privacy" onPress={() => go('/settings')} style={{ alignSelf: 'flex-start', width: 40, height: 40 }}><SettingsIcon /></IconCircle>
+        <View style={{ alignSelf: 'flex-start', gap: 10 }}>
+          <IconCircle label="Settings and privacy" size={42} onPress={() => go('/settings')}><SettingsIcon /></IconCircle>
+          <IconCircle label="Log out" size={42} onPress={() => confirmLogOut(logOut)}><LogOutIcon /></IconCircle>
+        </View>
       </View>
       <View style={{ flex: 1, backgroundColor: colors.white }}>
         <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderWidth: 2, borderColor: colors.ink, borderRadius: 99, padding: 3, gap: 2, marginTop: 14, marginHorizontal: 16 }}>
-          {([['habits', 'Habits'], ['been', 'Been'], ['items', 'Items'], ['taste', 'Taste']] as const).map(([v, label]) => {
+          {([['been', 'Places'], ['habits', 'Habits'], ['items', 'Items'], ['taste', 'Taste']] as const).filter(([v]) => v !== 'habits' || habits).map(([v, label]) => {
             const on = store.ui.ptab === v || (v === 'been' && store.ui.ptab === 'want');
             return (
               // Taste opens its own screen, as in the You mock.
@@ -88,7 +95,7 @@ export default function ProfileScreen() {
         ) : store.ui.ptab === 'items' ? (
           <Content contentStyle={{ paddingTop: 16 }}>
             {S.me.companion ? (
-              <ItemGrid companion={S.me.companion} catalog={S.catalog} owned={S.me.items} showLocked
+              <ItemGrid companion={S.me.companion} catalog={S.catalog} owned={S.me.items} showLocked={habits}
                 onEquip={async item => { await store.api('/companion/equip', { itemId: item.id }); await store.refresh(); }} />
             ) : <EmptyCard title="No companion yet" body="Create your companion to start collecting items." />}
           </Content>
@@ -114,7 +121,7 @@ export default function ProfileScreen() {
         <Content contentStyle={{ paddingTop: 14 }} style={{ zIndex: 1 }} onScrollBeginDrag={() => { if (store.ui.catOpen) { store.ui.catOpen = false; store.bump(); } }}>
           <View style={{ gap: 10 }} accessibilityLabel={store.ui.ptab === 'been' ? (store.ui.psort === 'rating' ? 'Your ratings, highest first' : 'Your ratings, most recent first') : 'Your want to try list'}>
             {items.length ? items.map(x => (
-              <Card key={x.p.id} pad="rowPad" row gap={12} onPress={() => goPlace(x.p.id)}>
+              <Card key={x.p.id} pad="rowPad" row gap={12} onPress={() => openPlace(x.p)}>
                 <View style={{ flex: 1 }}>
                   <Row gap={8}><T style={{ ...font('body', 700), fontSize: 16, lineHeight: 22, flexShrink: 1 }}>{x.p.name}</T><PlaceTag p={x.p} /></Row>
                   <T style={type.meta12}>{meta([x.p.area, price(x.p), x.review?.date ? `Reviewed ${reviewDate(x.review.date)}` : ''])}</T>

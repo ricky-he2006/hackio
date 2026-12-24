@@ -54,7 +54,7 @@ const DETAIL: NativeStackNavigationOptions = { ...base, animation: 'fade_from_bo
 const TAB: NativeStackNavigationOptions = { ...base, animation: 'fade', animationDuration: 160, gestureEnabled: false };
 const SHEET: NativeStackNavigationOptions = { ...base, animation: 'slide_from_bottom', animationDuration: 320, gestureDirection: 'vertical', fullScreenGestureEnabled: true, animationMatchesGesture: true };
 const REVEAL: NativeStackNavigationOptions = { ...base, animation: 'fade', animationDuration: 300 };
-const TABS = ['index', 'chat', 'feed', 'adventures', 'you'];
+const TABS = ['index', 'chat', 'feed', 'scene', 'adventures', 'you'];
 const SHEETS = ['checkin', 'habit-new', 'additem', 'taste-edit', 'account-delete'];
 const REVEALS = ['reward', 'welcome', 'quickrate'];
 /** `.boot`: the wordmark while the session loads. */

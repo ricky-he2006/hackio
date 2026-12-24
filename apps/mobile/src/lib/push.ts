@@ -61,6 +61,7 @@ export function handleTap(r: Notifications.NotificationResponse) {
   openHref(data.href);
 }
 export function listenForTaps() {
+  if (Platform.OS === 'web') return () => {}; // the web preview has no notification taps
   const last = Notifications.getLastNotificationResponse();
   if (last) handleTap(last);
   const sub = Notifications.addNotificationResponseReceivedListener(handleTap);

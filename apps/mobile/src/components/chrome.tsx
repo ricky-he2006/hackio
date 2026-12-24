@@ -127,7 +127,7 @@ export const TitleWithCount = ({ title, count }: { title: string; count: number 
 );
 
 /* ---------------- Tab bar ---------------- */
-export type TabName = 'chat' | 'feed' | 'adventures' | 'you';
+export type TabName = 'chat' | 'feed' | 'scene' | 'adventures' | 'you';
 export function TabBar({ active }: { active: TabName }) {
   const { S } = useStore();
   const insets = useSafeAreaInsets();
@@ -135,15 +135,21 @@ export function TabBar({ active }: { active: TabName }) {
   const needsMe = !!S?.plans.some(p => status(p).key === 'ok');
   // Like a native tab bar, stay behind the keyboard so the composer sits directly on it.
   if (keyboard) return null;
-  const tabs: [TabName, string][] = [['chat', 'Chat'], ['feed', 'Feed'], ['adventures', 'Adventures'], ['you', 'You']];
+  const tabs: [TabName, string][] = [['chat', 'Chat'], ['feed', 'Feed'], ['adventures', 'Adventures'], ['scene', 'Scene'], ['you', 'You']];
   return (
     <View accessibilityRole="tabbar" style={[styles.tabbar, { height: layout.tabbar + insets.bottom, paddingBottom: insets.bottom }]}>
       {tabs.map(([v, l]) => {
         const on = v === active;
+        // Making plans is what Disco is for, so Adventures sits in the middle as a disco ball that pops out of the bar.
+        if (v === 'adventures') return (
+          <Pressable key={v} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={l + (needsMe ? ' (needs you)' : '')} onPress={() => goTab(v)} style={styles.ballTab}>
+            <View style={[styles.tabBall, on && { backgroundColor: colors.purple }]}><Ball size={36} />{needsMe ? <View style={[styles.dot, { top: -3, right: -3, width: 14, height: 14 }]} /> : null}</View>
+            <T numberOfLines={1} style={{ ...font('body', on ? 800 : 700), fontSize: 11, lineHeight: 14, color: on ? colors.ink : colors.muted }}>{l}</T>
+          </Pressable>
+        );
         return (
-          <Pressable key={v} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={l + (v === 'adventures' && needsMe ? ' (needs you)' : '')} onPress={() => goTab(v)} style={[styles.tab, on && styles.tabActive]}>
-            <T style={[{ ...font('body', on ? 700 : 600), fontSize: 14, color: on ? colors.ink : colors.muted }]}>{l}</T>
-            {v === 'adventures' && needsMe ? <View style={[styles.dot, on && styles.dotActive]} /> : null}
+          <Pressable key={v} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={v === 'scene' ? 'Scene, map' : l} onPress={() => goTab(v)} style={styles.tabSlot}>
+            <View style={[styles.tab, on && styles.tabActive]}><T numberOfLines={1} style={{ ...font('body', on ? 700 : 600), fontSize: 13, color: on ? colors.ink : colors.muted }}>{l}</T></View>
           </Pressable>
         );
       })}
@@ -304,11 +310,14 @@ export const styles = StyleSheet.create({
   plain: { borderBottomWidth: 0, paddingTop: 12, paddingHorizontal: 16, paddingBottom: 0, gap: 4 },
   inline: { height: layout.header, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 0, paddingHorizontal: 16 },
   back: { width: 44, height: 44, marginLeft: -12, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  tabbar: { flexShrink: 0, borderTopWidth: 2, borderColor: colors.ink, backgroundColor: colors.paper, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 8 },
-  tab: { position: 'relative', height: 40, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderRadius: radii.pill, borderWidth: 2, borderColor: 'transparent' },
-  tabActive: { paddingHorizontal: 16, backgroundColor: colors.purple, borderColor: colors.ink },
+  tabbar: { flexShrink: 0, borderTopWidth: 2, borderColor: colors.ink, backgroundColor: colors.paper, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
+  // Five equal slots, so the middle tab is centered whatever the labels' lengths.
+  tabSlot: { flex: 1, height: 60, alignItems: 'center', justifyContent: 'center' },
+  ballTab: { flex: 1, height: 60, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 6 },
+  tabBall: { position: 'absolute', top: -9, width: 48, height: 48, borderRadius: radii.pill, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', ...shadow(2) },
+  tab: { height: 40, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', borderRadius: radii.pill, borderWidth: 2, borderColor: 'transparent' },
+  tabActive: { paddingHorizontal: 9, backgroundColor: colors.purple, borderColor: colors.ink },
   dot: { position: 'absolute', top: 4, right: 2, width: 10, height: 10, borderRadius: radii.pill, backgroundColor: colors.coral, borderWidth: 2, borderColor: colors.ink },
-  dotActive: { top: -5, right: -3, width: 12, height: 12, boxShadow: `0px 0px 0px 2px ${colors.paper}` },
   footbar: { flexShrink: 0, paddingTop: 14, paddingRight: 20, paddingLeft: 16, borderTopWidth: 2, borderColor: colors.ink, backgroundColor: colors.paper, flexDirection: 'row', gap: 10 },
   composer: { flexShrink: 0, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', gap: 8, borderTopWidth: 2, borderColor: colors.ink, backgroundColor: colors.paper },
   field: { flex: 1, minWidth: 0, height: 48, paddingHorizontal: 16, borderWidth: 2, borderColor: colors.ink, borderRadius: radii.pill, backgroundColor: colors.white, fontSize: 15, color: colors.ink, ...font('body', 400) },

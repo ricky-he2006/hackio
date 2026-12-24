@@ -6,6 +6,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useSyncExter
 import { ApiError, request, subscribe } from '@/api/client';
 import { currentToken, onSession, signOut } from '@/api/auth';
 import type { AppState, PlaceMedia } from '@/api/types';
+import { CITY, type Region } from '@/lib/city';
+import type { SceneFilter } from '@/lib/scene';
+import { loadRead, saveRead } from '@/lib/readNotifications';
 
 export interface Crew {
   open: boolean;
@@ -40,14 +43,17 @@ export interface UI {
   adv: 'list' | 'calendar';
   cal: 'week' | 'month';
   /** Which tab the current stack started from (rootTab() on the web). */
-  rootTab: 'chat' | 'feed' | 'adventures' | 'you';
+  rootTab: 'chat' | 'feed' | 'scene' | 'adventures' | 'you';
+  /** Where the Scene was last looking, its filters, and whether it shows as a list. */
+  scene: { region: Region; filter: SceneFilter; list: boolean };
   calDay?: string;
   calMonth?: string;
 }
 const freshUI = (): UI => ({
-  filter: 'All', ptab: 'habits', pcat: 'Eat & Drink', psort: 'recent', catOpen: false, comments: new Set(), imports: {}, quick: null, nights: {}, logs: {},
+  filter: 'All', ptab: 'been', pcat: 'Eat & Drink', psort: 'recent', catOpen: false, comments: new Set(), imports: {}, quick: null, nights: {}, logs: {},
   newTag: false, qr: false, skipWelcome: false, open: new Set(), crew: { open: false, friends: new Set(), placeId: null, placeName: null, query: 'restaurants' },
   location: null, locationStatus: 'fallback', readNotifications: new Set(), adv: 'list', cal: 'week', rootTab: 'chat',
+  scene: { region: CITY.home, filter: { who: 'all', open: false, kind: null }, list: false },
 });
 
 interface Snapshot {
@@ -66,6 +72,8 @@ class Store {
   media = new Map<string, PlaceMedia | null>();
   private listeners = new Set<() => void>();
   private refreshVersion = 0;
+  /** Whose read notifications `ui` holds. */
+  private readFor: string | null = null;
   private toastTimer?: ReturnType<typeof setTimeout>;
   private unsubscribe?: () => void;
   private refreshTimer?: ReturnType<typeof setTimeout>;
@@ -94,6 +102,8 @@ class Store {
     this.toastTimer = setTimeout(() => this.set({ toast: null }), 4200);
   };
 
+  hideToast = () => { clearTimeout(this.toastTimer); this.set({ toast: null }); };
+
   async boot() {
     // Supabase keeps the session fresh; every refresh or sign-in/out lands here.
     onSession(session => { void this.adoptToken(session?.access_token ?? null); });
@@ -120,6 +130,12 @@ class Store {
       const loc = this.ui.location;
       const S = await this.api<AppState>('/state' + (loc ? `?lat=${encodeURIComponent(loc.lat)}&lon=${encodeURIComponent(loc.lon)}` : ''));
       if (this.snap.token !== token || version !== this.refreshVersion) return;
+      if (this.readFor !== S.me.id) {
+        const read = await loadRead(S.me.id);
+        if (this.snap.token !== token || version !== this.refreshVersion) return;
+        this.ui.readNotifications = new Set([...read, ...this.ui.readNotifications]);
+        this.readFor = S.me.id;
+      }
       this.set({ S });
     } catch (error: any) { if (this.snap.token === token) this.showToast(error.message); }
   };
@@ -138,9 +154,16 @@ class Store {
     this.refreshVersion++;
     this.unsubscribe?.();
     this.ui = freshUI();
+    this.readFor = null;
     this.drafts = {};
     this.media.clear();
     this.set({ token: null, S: null, pending: false });
+  };
+  /** Marks notifications read, on this phone and for this account. */
+  markRead = (keys: string[]) => {
+    for (const k of keys) this.ui.readNotifications.add(k);
+    this.bump();
+    if (this.readFor) void saveRead(this.readFor, this.ui.readNotifications);
   };
   setPending = (pending: boolean) => this.set({ pending });
 
