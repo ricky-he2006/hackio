@@ -1,6 +1,6 @@
 # Disco v1 — Status
 
-_Last updated: Dec 1, 2026 · end of Phase 8_
+_Last updated: Dec 23, 2026 · after Phase 8: the Scene and v1 enhancements_
 
 ## Done
 
@@ -24,7 +24,7 @@ Dev build compiled and run on the iPhone 18 Pro simulator (Xcode 27.2, iOS 27.2)
 - **Keyboard:** the tab bar rode up above the keyboard. It now hides while the keyboard is up, and bottom bars drop their home-indicator padding then. The composer on thread and draft screens (no tab bar) now clears the home indicator.
 - **Rating slider:** drags measured from `pageX` (iOS reports `locationX` relative to whichever view is under the finger), and the iOS 26 full-screen back swipe is turned off on the two slider screens so rightward drags aren't stolen. Edge swipe-back still works there.
 
-To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root), then `cd apps/mobile && npm run ios`.
+To run it yourself: start Supabase and the API (`cd server && npm run dev`), then `cd apps/mobile && npm run ios`. The README has the full steps. (`npm start` in the repo root runs the original web prototype, not v1.)
 
 ### Phase 2: auth and backend
 - **Database:** Supabase Postgres (local stack via OrbStack + Supabase CLI). One migration creates every core table with RLS. App users can only read, through policies matching the visibility table in DECISIONS.md; every write goes through the API. Private context, per-plan private data, server caches and media have no read policy at all. 42 pgTAP checks run as real users (`supabase test db`).
@@ -81,14 +81,21 @@ To run it yourself: `ALLOWED_ORIGINS=http://localhost:8081 npm start` (repo root
 - **OrbStack:** after the Mac slept, Docker stopped answering and the API lost its database. `orb stop && orb start`, then restarting the API, fixed it with no data lost. If the app shows errors after sleep, check `curl 127.0.0.1:54321/auth/v1/health` first.
 - **Tests:** 174 server (with Postgres), 69 RLS, 8 app, 128 original web app.
 
+### After Phase 8: v1 enhancements
+- **Scene:** a fifth tab with a Google map of Columbus in Disco's colors. Friends' picks (their companion's face and score) and your Want to try list are always there; zoom in and the rest of the neighborhood appears. Close pins gather into a numbered bubble (yellow when it holds a place you or friends rated or saved). Filters, search, and a card with the friend's quote, Want to try, Plan it and Full details.
+- **Tapping a place** in chat, the feed, search, a profile or your own lists flies to its pin. Things without a position (albums, films, books, products, the workbook's venues) still open their own page.
+- **Needs a key:** `GOOGLE_MAPS_IOS_KEY` in `apps/mobile/.env.local`, then a rebuild. Without it, and on the web, the Scene is a list with the same filters and search.
+- **Shop and achievements:** six more shop items and five more achievements (three with their own item), in new colors of the existing placeholder art.
+- **Read notifications** are remembered on the phone, per account.
+- **Busy time** in the calendar is striped, as in the web app.
+- **Companion replies** use its name and tone and stay short; if the Gemini model is busy, a backup model answers.
+
 ## What still needs real accounts
 Sign in with Apple and Google (Apple team, Google OAuth client), Pinterest (app approval), Google Calendar (OAuth client and a public webhook URL), push delivery to a device (Apple team, EAS project id, signed build), and the share extension on a real phone. Each is built and tested with fakes; none has been run against the real service.
 
 ## Known differences from the web app (Phase 1)
-- **Place map:** the Google Maps embed (an iframe) is replaced by the OpenStreetMap snippet. The "Open in Google Maps" link remains.
+- **Place map:** the Google Maps embed (an iframe) is gone from the place page; the Scene is the map (DECISIONS 50). Card thumbnails show the OpenStreetMap snippet only when Google photos are off (DECISIONS 47). The "Open in Google Maps" link remains.
 - **Dropdowns and time inputs:** `<select>` uses the iOS action sheet. Date and time fields use the native compact picker. Both look different from browser controls by necessity.
-- **Busy dots** in the calendar are solid translucent ink, not the striped pattern.
-- **Read notifications** are kept in memory only (the web used localStorage), so they reset on relaunch.
 - **Invite links** use the API host until a public web domain exists.
 
 ## Not verified yet (Phase 2)

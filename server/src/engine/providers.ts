@@ -16,6 +16,10 @@ const modelName = (provider: string, label?: string) => {
   const role = ROLES[String(label).split(':').pop() || '']; // "startup-check:intent" checks the intent agent's model
   return (role && process.env[`${prefix}_MODEL_${role}`]) || process.env[`${prefix}_MODEL`] || (provider === 'gemini' ? 'gemini-3.1-flash-lite' : 'nvidia/nemotron-3.5-lightning-30b-a3b');
 };
+// When Google is overloaded (5xx) or the main model's quota is spent (429), one try on a backup model before local rules.
+// GEMINI_MODEL_FALLBACK picks the model; "none" turns it off. Timeouts don't switch models: that would double the wait.
+const FALLBACK_STATUSES = [429, 500, 502, 503, 504];
+const fallbackModel = (model: string) => { const backup = process.env.GEMINI_MODEL_FALLBACK || 'gemini-3.5-flash-lite'; return backup === 'none' || backup === model ? null : backup; };
 // Thinking tokens count against maxOutputTokens and can truncate the JSON; these agents only classify and extract.
 // Gemini 2.5 takes a token budget (Pro cannot go below 128), later models take a level, Gemma takes neither.
 const thinkingConfig = (model: string) => /^gemma/.test(model) ? undefined : /gemini-2\.5/.test(model) ? { thinkingBudget: /pro/.test(model) ? 128 : 0 } : { thinkingLevel: 'minimal' };
@@ -23,12 +27,13 @@ const thinkingConfig = (model: string) => /^gemma/.test(model) ? undefined : /ge
 const nvidiaExtras = (model: string) => /nemotron/.test(model) ? { chat_template_kwargs: { enable_thinking: false } } : {};
 
 // Logs one line per call; the caller still decides how to fall back.
-async function tracked<T>(label: string, provider: string, call: () => Promise<T>): Promise<T> {
-  const started = Date.now(), name = `${provider}/${modelName(provider, label)}`;
+// served.model is set when a backup model answered, so the log names the model that did.
+async function tracked<T>(label: string, provider: string, call: (served: { model?: string }) => Promise<T>): Promise<T> {
+  const started = Date.now(), served: { model?: string } = {}, name = `${provider}/${modelName(provider, label)}`;
   try {
-    const result = await call();
+    const result = await call(served);
     Object.assign(health, { ok: true, error: null, checkedAt: new Date().toISOString() });
-    console.log(`[model] ${label} ${name} ok ${Date.now() - started}ms`);
+    console.log(`[model] ${label} ${served.model ? `${provider}/${served.model} (backup)` : name} ok ${Date.now() - started}ms`);
     return result;
   } catch (error: any) {
     const message = error.name === 'TimeoutError' ? 'Timed out' : String(error.message).slice(0, 300);
@@ -58,7 +63,7 @@ async function post(url: string, headers: Record<string, string>, body: unknown,
     // Providers explain failures (retired model, quota, bad key) in the body; keep that reason.
     const detail = await response.text().catch(() => '');
     let reason; try { const parsed = JSON.parse(detail); reason = parsed.error?.message || parsed.detail || parsed.message; } catch { reason = detail; }
-    throw new Error(`Provider request failed (${response.status})${reason ? `: ${String(reason).slice(0, 200)}` : ''}`);
+    throw Object.assign(new Error(`Provider request failed (${response.status})${reason ? `: ${String(reason).slice(0, 200)}` : ''}`), { status: response.status });
   }
   return response.json();
 }
@@ -69,14 +74,22 @@ export const modelJson: ModelJson = async (system, input, label = 'agent', schem
   const { provider } = providerStatus();
   if (provider === 'local') return null;
   const message = JSON.stringify(input);
-  return tracked(label, provider, async () => {
+  return tracked(label, provider, async served => {
     if (provider === 'gemini') {
-      const model = modelName('gemini', label);
-      const result = await post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'x-goog-api-key': process.env.GEMINI_API_KEY || '' }, {
-        systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: message }] }],
-        generationConfig: { responseMimeType: 'application/json', ...(schema ? { responseSchema: schema } : {}), temperature: 0.2, maxOutputTokens: 1500, thinkingConfig: thinkingConfig(model) }
-      }, 8000, true);
-      return parseJson(result.candidates?.[0]?.content?.parts?.map((p: any) => p.text || '').join(''));
+      const ask = async (model: string) => {
+        const result = await post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'x-goog-api-key': process.env.GEMINI_API_KEY || '' }, {
+          systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: message }] }],
+          generationConfig: { responseMimeType: 'application/json', ...(schema ? { responseSchema: schema } : {}), temperature: 0.2, maxOutputTokens: 1500, thinkingConfig: thinkingConfig(model) }
+        }, 8000, true);
+        return parseJson(result.candidates?.[0]?.content?.parts?.map((p: any) => p.text || '').join(''));
+      };
+      const model = modelName('gemini', label), backup = fallbackModel(model);
+      try { return await ask(model); }
+      catch (error: any) {
+        if (!backup || !FALLBACK_STATUSES.includes(error.status)) throw error;
+        console.warn(`[model] ${label} gemini/${model} unavailable (${error.status}); trying gemini/${backup}`);
+        served.model = backup; return await ask(backup);
+      }
     }
     const result = await post('https://integrate.api.nvidia.com/v1/chat/completions', { authorization: `Bearer ${process.env.NVIDIA_API_KEY}` }, {
       model: modelName('nvidia', label), ...(schema ? { response_format: { type: 'json_object' } } : {}), messages: [{ role: 'system', content: system }, { role: 'user', content: message }], temperature: 0.2, max_tokens: 1500, stream: false, ...nvidiaExtras(modelName('nvidia', label))

@@ -10,7 +10,7 @@ import { CompanionTile, speciesName } from '@/components/Companion';
 import { ItemGrid } from '@/components/items';
 import { Av, Btn, Card, Col, Pill, Row, Score, T } from '@/components/ui';
 import { ago, canPlan } from '@/lib/format';
-import { goPlace } from '@/nav';
+import { openPlace } from '@/nav';
 import { store } from '@/store';
 import { colors, font, type } from '@/theme';
 
@@ -26,7 +26,7 @@ export default function FriendProfileScreen() {
     <Col gap={8}>
       <T style={type.eyebrow}>{label}</T>
       {items.length ? items.slice(0, 12).map(place => (
-        <Card key={place.id} pad="rowPad" row onPress={() => goPlace(place.id)}>
+        <Card key={place.id} pad="rowPad" row onPress={() => openPlace(place)}>
           <View style={{ flex: 1 }}><T style={[type.body15, font('body', 700)]}>{place.name}</T><T style={type.meta12}>{place.area || ''}</T></View>
           <PlaceTag p={place} />
         </Card>

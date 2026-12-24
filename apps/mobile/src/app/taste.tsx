@@ -3,9 +3,9 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Alert, Platform, Pressable, View } from 'react-native';
-import { BackIcon } from '@/components/icons';
+import { BackIcon, ChevronIcon } from '@/components/icons';
 import { CompanionSays, SourceRows } from '@/components/taste';
-import { T } from '@/components/ui';
+import { Card, T } from '@/components/ui';
 import { Content, Screen } from '@/components/chrome';
 import { companionName, exportTaste, loadTaste, shortDate, type TasteView } from '@/lib/taste';
 import { back, go } from '@/nav';
@@ -85,8 +85,14 @@ export default function TasteScreen() {
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               <T style={{ ...font('body', 700), fontSize: 13 }}>Learning from:</T>
               {learning.length ? learning.map(s => <View key={s} style={{ borderWidth: 2, borderColor: colors.ink, borderRadius: 99, paddingVertical: 2, paddingHorizontal: 8, backgroundColor: CHIP[s] }}><T style={{ fontSize: 13, lineHeight: 17 }}>{LABEL[s]}</T></View>) : <T style={{ fontSize: 13, color: colors.muted }}>nothing yet</T>}
-              <T accessibilityRole="link" onPress={() => go('/taste-sources')} style={{ ...font('body', 700), fontSize: 13, textDecorationLine: 'underline' }}>Manage</T>
             </View>
+            <Card row gap={10} onPress={() => go('/taste-sources')} accessibilityLabel="Connections: Letterboxd, Pinterest and more" style={{ paddingVertical: 10, paddingHorizontal: 12 }}>
+              <View style={{ flex: 1 }}>
+                <T style={{ ...font('body', 700), fontSize: 15, lineHeight: 20 }}>Connections</T>
+                <T style={{ fontSize: 13, lineHeight: 17, color: colors.muted }}>Letterboxd, Pinterest and more</T>
+              </View>
+              <ChevronIcon />
+            </Card>
             {view.sources.filter(s => s.error).map(s => <T key={s.source} style={{ fontSize: 13, color: colors.redInk }}>{LABEL[s.source]}: {s.error}</T>)}
           </>
         )}

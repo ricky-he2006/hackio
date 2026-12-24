@@ -1,15 +1,16 @@
 /** Adventures › Calendar (docs/mocks/Calendar.dc.html): a "plans to review" banner, a week strip, and a day timeline.
  *  A Week/Month switch adds a month grid (not in the mock): marks for plans, invites and busy days, and the month's
  *  plans listed below; tapping a day opens it in the week view.
- *  Your calendar's events are solid gray, holds are dashed lavender. Apple events show titles from the phone itself;
+ *  Your calendar's events (busy time) are striped gray, holds are dashed lavender. Apple events show titles from the phone itself;
  *  the server only ever has their times. */
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Wearing } from './Companion';
+import { Stripes } from './Stripes';
 import { DateTimeField, Input, Labeled } from './chrome';
-import { Btn, Card, Pill, Row, Seg, T } from './ui';
+import { Btn, Card, Row, Seg, T } from './ui';
 import { LockIcon } from './icons';
 import { appleDayEvents, appleEnabled, type LocalEvent } from '@/lib/appleCalendar';
 import { planRoute, t12 } from '@/lib/format';
@@ -18,6 +19,9 @@ import { store, useAction, useStore } from '@/store';
 import { colors, font, type } from '@/theme';
 
 const INK = colors.ink, HOUR_H = 52, FIRST = 8, LAST = 23;
+const BUSY = '#E4E1DA', BUSY_LINE = '#D3CEC3';
+/** The month grid's busy mark: a small striped square, so it doesn't rely on gray alone. */
+const BusyMark = () => <View style={{ width: 9, height: 9, borderRadius: 2, overflow: 'hidden' }}><Stripes bg={colors.paper} color={INK} gap={4} width={1.5} /></View>;
 type Ev = { source: 'google' | 'apple' | 'disco'; start: string; end: string; allDay: boolean; title: string | null; id?: string };
 type Hold = { planId: string; title: string; start: string; end: string; kind: 'proposed' | 'plan' | 'habit'; state: string; isHost: boolean; others: string[]; myRsvp: string | null; note?: string };
 interface Week { start: string; events: Ev[]; holds: Hold[]; review: string[] }
@@ -128,7 +132,12 @@ export default function WeekView() {
         })}
       </View>
 
-      {allDay.length ? <Row wrap gap={6}>{allDay.map((e, i) => <Pill key={i} smText disabled style={{ opacity: 1, backgroundColor: '#E4E1DA' }}>{e.title || 'Busy all day'}</Pill>)}</Row> : null}
+      {allDay.length ? <Row wrap gap={6}>{allDay.map((e, i) => (
+        <View key={i} style={{ height: 34, justifyContent: 'center', paddingHorizontal: 12, borderWidth: 2, borderColor: INK, borderRadius: 999, overflow: 'hidden' }}>
+          <Stripes bg={BUSY} color={BUSY_LINE} />
+          <T style={{ ...font('body', 700), fontSize: 14 }}>{e.title || 'Busy all day'}</T>
+        </View>
+      ))}</Row> : null}
       <View style={{ position: 'relative', height: (LAST - FIRST + 1) * HOUR_H }}>
         {Array.from({ length: LAST - FIRST + 1 }, (_, i) => FIRST + i).map(h => (
           <View key={h} style={{ height: HOUR_H, flexDirection: 'row', gap: 8, borderTopWidth: 1, borderColor: '#E4E1DA' }}>
@@ -142,7 +151,8 @@ export default function WeekView() {
           const inner = { position: 'absolute' as const, top: 0, bottom: 0, width, left, paddingRight: b.lanes > 1 ? 4 : 0 };
           if (b.kind === 'event') return (
             <View key={i} style={frame}><View style={inner}>
-              <View style={{ flex: 1, borderWidth: 2, borderColor: INK, borderRadius: 10, backgroundColor: '#E4E1DA', paddingVertical: 6, paddingHorizontal: 10, overflow: 'hidden' }}>
+              <View style={{ flex: 1, borderWidth: 2, borderColor: INK, borderRadius: 10, backgroundColor: BUSY, paddingVertical: height > 40 ? 6 : 2, paddingHorizontal: 10, overflow: 'hidden' }}>
+                <Stripes bg={BUSY} color={BUSY_LINE} />
                 <T numberOfLines={1} style={{ ...font('body', 700), fontSize: 14, lineHeight: 17 }}>{b.e.title || 'Busy'}</T>
                 {height > 40 ? <T numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, color: '#4A4558' }}>{range(b.e.start, b.e.end)} · {SOURCE[b.e.source]}</T> : null}
               </View>
@@ -227,10 +237,10 @@ function MonthGrid({ month, grid, data, today, onDay }: { month: string; grid: {
                 <Pressable key={d} accessibilityRole="button" accessibilityLabel={`${dt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}${isToday ? ', today' : ''}${parts ? `: ${parts}` : ''}`} onPress={() => onDay(d)}
                   style={[{ flex: 1, height: 52, alignItems: 'center', paddingTop: 6, gap: 5, borderRadius: 12 }, isToday && { borderWidth: 2, borderColor: INK, backgroundColor: colors.purple }]}>
                   <T style={{ fontSize: 15, lineHeight: 18, ...font('body', isToday ? 800 : 700), color: inMonth ? INK : '#B5B1BE' }}>{dt.getUTCDate()}</T>
-                  <View style={{ flexDirection: 'row', gap: 3 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                     {m.plans ? <View style={{ width: 7, height: 7, borderRadius: 99, backgroundColor: INK }} /> : null}
                     {m.proposed ? <View style={{ width: 7, height: 7, borderRadius: 99, borderWidth: 1.5, borderColor: INK }} /> : null}
-                    {m.busy ? <View style={{ width: 7, height: 7, borderRadius: 99, backgroundColor: '#B5B1BE' }} /> : null}
+                    {m.busy ? <BusyMark /> : null}
                   </View>
                 </Pressable>
               );
@@ -239,8 +249,8 @@ function MonthGrid({ month, grid, data, today, onDay }: { month: string; grid: {
         ))}
       </View>
       <Row gap={14} wrap>
-        {([['Plan', { backgroundColor: INK }], ['Invite or proposal', { borderWidth: 1.5, borderColor: INK }], ['Busy', { backgroundColor: '#B5B1BE' }]] as const).map(([label, dot]) => (
-          <Row key={label} gap={6}><View style={[{ width: 7, height: 7, borderRadius: 99 }, dot]} /><T style={{ fontSize: 12, color: colors.muted }}>{label}</T></Row>
+        {([['Plan', { backgroundColor: INK }], ['Invite or proposal', { borderWidth: 1.5, borderColor: INK }], ['Busy', null]] as const).map(([label, dot]) => (
+          <Row key={label} gap={6}>{dot ? <View style={[{ width: 7, height: 7, borderRadius: 99 }, dot]} /> : <BusyMark />}<T style={{ fontSize: 12, color: colors.muted }}>{label}</T></Row>
         ))}
       </Row>
 

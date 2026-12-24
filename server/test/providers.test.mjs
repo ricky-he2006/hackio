@@ -41,12 +41,13 @@ test('web lookup keeps the venue in a labelled data block, out of the instructio
 
 test('agent calls retry once on transient overload but never on quota errors', async () => {
   const saved = { ...process.env }, originalFetch = globalThis.fetch, warn = console.warn, log = console.log; let calls = 0, statuses;
-  process.env.AGENT_PROVIDER = 'gemini'; process.env.GEMINI_API_KEY = 'test-only'; console.warn = console.log = () => {};
+  // Same-model retries only; switching to the backup model is tested separately.
+  process.env.AGENT_PROVIDER = 'gemini'; process.env.GEMINI_API_KEY = 'test-only'; process.env.GEMINI_MODEL_FALLBACK = 'none'; console.warn = console.log = () => {};
   globalThis.fetch = async () => { const status = statuses[calls++]; return status === 200 ? Response.json({ candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }] }) : Response.json({ error: { message: 'nope' } }, { status }); };
   try {
     statuses = [503, 200]; assert.deepEqual(await modelJson('Return JSON', {}), { ok: true }); assert.equal(calls, 2);
     calls = 0; statuses = [429, 200]; await assert.rejects(modelJson('Return JSON', {}), /429/); assert.equal(calls, 1);
-  } finally { globalThis.fetch = originalFetch; console.warn = warn; console.log = log; for (const key of ['AGENT_PROVIDER', 'GEMINI_API_KEY']) { if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key]; } }
+  } finally { globalThis.fetch = originalFetch; console.warn = warn; console.log = log; for (const key of ['AGENT_PROVIDER', 'GEMINI_API_KEY', 'GEMINI_MODEL_FALLBACK']) { if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key]; } }
 });
 
 test('Google Places lookup: biased text search, rejects far-away matches, returns photo URL and credit', async () => {
@@ -95,4 +96,31 @@ test('venue details come from the Google listing: open at the plan time, low-end
     assert.equal((await venueDetails(venue, 'gid-7', '2026-10-31', '22:00')).facts.open, false, 'closed after 9pm');
     far = true; assert.equal((await venueDetails(venue, undefined, '2026-10-31', '19:00')).facts.status, 'unavailable', 'a far-away match is not this venue');
   } finally { globalThis.fetch = originalFetch; console.warn = warn; if (saved.GOOGLE_PLACES_KEY === undefined) delete process.env.GOOGLE_PLACES_KEY; else process.env.GOOGLE_PLACES_KEY = saved.GOOGLE_PLACES_KEY; }
+});
+
+test('an overloaded or out-of-quota Gemini model falls back once to the backup model', async () => {
+  const saved = { ...process.env }, originalFetch = globalThis.fetch, warn = console.warn, log = console.log; let models = [], logged = [];
+  const main = 'gemini-3.1-flash-lite', backup = 'gemini-3.5-flash-lite';
+  const modelOf = url => String(url).match(/models\/([^:]+)/)[1];
+  const fail = (status, message = 'busy') => Response.json({ error: { message } }, { status });
+  console.warn = () => {}; console.log = line => logged.push(line);
+  try {
+    process.env.AGENT_PROVIDER = 'gemini'; process.env.GEMINI_API_KEY = 'test-only'; process.env.GEMINI_MODEL = main;
+    for (const key of ['GEMINI_MODEL_FALLBACK', 'GEMINI_MODEL_CHAT', 'GEMINI_MODEL_PLANNER']) delete process.env[key];
+    for (const status of [503, 429]) {
+      models = []; logged = [];
+      globalThis.fetch = async url => { models.push(modelOf(url)); return modelOf(url) === main ? fail(status) : Response.json({ candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }] }); };
+      assert.deepEqual(await modelJson('Return JSON', {}), { ok: true });
+      assert.deepEqual(models, status === 503 ? [main, main, backup] : [main, backup], `${status} falls back once`);
+      assert.match(logged[0], /gemini-3\.5-flash-lite \(backup\) ok/, 'the log names the model that answered');
+    }
+    models = []; globalThis.fetch = async url => { models.push(modelOf(url)); return fail(429); };
+    await assert.rejects(modelJson('Return JSON', {}), /429/); assert.deepEqual(models, [main, backup], 'both failing ends there, so local rules take over');
+    models = []; globalThis.fetch = async url => { models.push(modelOf(url)); return fail(400, 'bad key'); };
+    await assert.rejects(modelJson('Return JSON', {}), /400/); assert.deepEqual(models, [main], 'a bad request is not tried on another model');
+    models = []; globalThis.fetch = async url => { models.push(modelOf(url)); throw Object.assign(new Error('slow'), { name: 'TimeoutError' }); };
+    await assert.rejects(modelJson('Return JSON', {}), /slow/); assert.ok(!models.includes(backup), 'timeouts do not switch models');
+    process.env.GEMINI_MODEL_FALLBACK = 'none'; models = []; globalThis.fetch = async url => { models.push(modelOf(url)); return fail(429); };
+    await assert.rejects(modelJson('Return JSON', {}), /429/); assert.deepEqual(models, [main], '"none" turns the fallback off');
+  } finally { globalThis.fetch = originalFetch; console.warn = warn; console.log = log; for (const key of ['AGENT_PROVIDER', 'GEMINI_API_KEY', 'GEMINI_MODEL', 'GEMINI_MODEL_FALLBACK', 'GEMINI_MODEL_CHAT', 'GEMINI_MODEL_PLANNER']) { if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key]; } }
 });

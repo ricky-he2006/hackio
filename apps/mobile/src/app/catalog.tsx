@@ -8,7 +8,7 @@ import { Content, Screen, Search, Titlebar } from '@/components/chrome';
 import { ChevronIcon, PlusIcon } from '@/components/icons';
 import { Btn, Card, Row, T } from '@/components/ui';
 import { meta } from '@/lib/format';
-import { go, goPlace, replace } from '@/nav';
+import { go, openPlace, replace } from '@/nav';
 import { store, useStore } from '@/store';
 import { font, type } from '@/theme';
 
@@ -27,7 +27,7 @@ export default function CatalogScreen() {
           onChangeText={v => { store.drafts['catalog-q'] = v; store.bump(); clearTimeout(timer.current); timer.current = setTimeout(() => void search(v), 250); }} />
         <View style={{ gap: 8 }}>
           {results?.length ? results.map(p => (
-            <Card key={p.id} pad="rowPad" row gap={12} onPress={() => (purpose === 'review' ? replace(`/log/${encodeURIComponent(p.id)}`) : goPlace(p.id))}>
+            <Card key={p.id} pad="rowPad" row gap={12} onPress={() => (purpose === 'review' ? replace(`/log/${encodeURIComponent(p.id)}`) : openPlace(p))}>
               <PlacePhoto p={p} size="thumb" action={false} withPhoto />
               <View style={{ flex: 1 }}>
                 <Row gap={8}><T style={[type.body15, font('body', 700), { flexShrink: 1 }]}>{p.name}</T><PlaceTag p={p} /></Row>

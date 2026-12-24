@@ -4,7 +4,7 @@ import { Image, Linking, Pressable, View, type StyleProp, type ViewStyle } from 
 import { absolute } from '@/api/client';
 import type { ChatMessage, FeedReview, Match, Opportunity, Option, Place, Plan, Recommendation, User } from '@/api/types';
 import { planRoute, ago, colorOf, distance, dparts, firstRaw, group, hoursLabel, initials, lastEntry, meta, names, partOfDay, price, scoreText, shortGap, STATUS_TILT, status, statusLine, stops, t12, typeTag, WORDS, canPlan } from '@/lib/format';
-import { goPlace, goPlan, goThread } from '@/nav';
+import { goPlace, goPlan, goThread, openPlace } from '@/nav';
 import { report } from '@/lib/safety';
 import { CompanionLine, ProposedCard } from './holds';
 import { store, useStore } from '@/store';
@@ -54,7 +54,7 @@ function MapSnip({ p, small }: { p: Place; small: boolean }) {
 }
 const Initials = ({ name, fs }: { name: string; fs: number }) => <T style={{ ...font('display', 800, fs), fontSize: fs, opacity: 0.28, letterSpacing: -0.6 }}>{initials(name)}</T>;
 /**
- * photo() from the web app: a Google photo when the server has a Places key (fetched lazily), otherwise an OSM map
+ * photo() from the web app: a Google photo when the server has a Places key (fetched lazily), without a key an OSM map
  * snippet, otherwise the venue's initials on lavender.
  */
 export function PlacePhoto({ p, size = 'big', style, action = true, withPhoto = size === 'big' }: { p: Place; size?: PhotoSize; style?: StyleProp<ViewStyle>; action?: boolean; withPhoto?: boolean }) {
@@ -62,7 +62,8 @@ export function PlacePhoto({ p, size = 'big', style, action = true, withPhoto = 
   const small = size !== 'big';
   const fs = small ? (size === 'cover' ? 22 : 20) : 34;
   let inner: ReactNode;
-  if (!(withPhoto && S?.media && p.provenance !== 'Added by a user')) inner = <MapSnip p={p} small={small} />;
+  // Google's terms don't allow its Places photos beside another company's map, so with photos on there is no OSM map.
+  if (!(withPhoto && S?.media && p.provenance !== 'Added by a user')) inner = S?.media ? <Initials name={p.name} fs={fs} /> : <MapSnip p={p} small={small} />;
   else {
     store.requestMedia(p.id);
     const m = store.media.get(p.id);
@@ -80,7 +81,7 @@ export function PlacePhoto({ p, size = 'big', style, action = true, withPhoto = 
     </>
   );
   const boxStyle: StyleProp<ViewStyle> = [{ position: 'relative', borderRadius: 10, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.lav2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }, small ? SIZES[size as Exclude<PhotoSize, 'big'>] : null, style];
-  return action ? <Pressable accessibilityRole="button" accessibilityLabel={`Open ${p.name}`} onPress={() => goPlace(p.id)} style={boxStyle}>{body}</Pressable> : <View accessibilityElementsHidden style={boxStyle}>{body}</View>;
+  return action ? <Pressable accessibilityRole="button" accessibilityLabel={`Open ${p.name}`} onPress={() => openPlace(p)} style={boxStyle}>{body}</Pressable> : <View accessibilityElementsHidden style={boxStyle}>{body}</View>;
 }
 /** The one-line Google photographer credit cards print under a thumbnail. */
 export function PhotoCredit({ p }: { p: Place }) {
@@ -113,7 +114,7 @@ export function RouteList({ o, rail = true, actions = false, party = 1 }: { o: O
             <View style={[{ paddingBottom: last ? 0 : 14, flex: 1, minWidth: 0 }, actions && { flexDirection: 'row', alignItems: 'flex-start', gap: 8 }]}>
               <Grow>
                 <T style={type.meta}>{t12(s.time, false)}{actions ? ` · ${i === 0 ? `Table for ${party}` : `${party} going`}` : ''}</T>
-                {actions ? <T accessibilityRole="link" onPress={() => goPlace(s.place.id)} style={{ ...font('body', 700), fontSize: 16, lineHeight: 22 }}>{s.label}</T> : <T style={{ ...font('body', 700), fontSize: 17, lineHeight: 24 }}>{s.label}</T>}
+                {actions ? <T accessibilityRole="link" onPress={() => openPlace(s.place)} style={{ ...font('body', 700), fontSize: 16, lineHeight: 22 }}>{s.label}</T> : <T style={{ ...font('body', 700), fontSize: 17, lineHeight: 24 }}>{s.label}</T>}
               </Grow>
               {actions ? (i === 0 ? <Pill onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.place.name} ${s.place.address || 'Columbus, OH'}`)}`)}>Directions</Pill> : <Pill onPress={() => goPlace(s.place.id)}>Tickets</Pill>) : null}
             </View>
@@ -184,7 +185,7 @@ export function PlanAttachment({ p }: { p: Plan }) {
 
 /* ---------------- Recommendation cards ---------------- */
 function PlaceTitle({ p }: { p: Place }) {
-  return <T accessibilityRole="link" onPress={() => goPlace(p.id)} style={type.h19}>{p.name}</T>;
+  return <T accessibilityRole="link" onPress={() => openPlace(p)} style={type.h19}>{p.name}</T>;
 }
 export function RecCard({ rec, big }: { rec: Recommendation; big: boolean }) {
   const nameOf = useNameOf(), color = useColor();
@@ -207,7 +208,7 @@ export function RecCard({ rec, big }: { rec: Recommendation; big: boolean }) {
     <Card pad="pad" sh={4} gap={8}>
       <PlacePhoto p={p} style={{ height: 104 }} withPhoto />
       <Sticker text={`Vouched ×${rec.votes}`} tone="coral" lg tilt={4} style={{ top: 20, right: 20, paddingVertical: 4 }} />
-      <View><T accessibilityRole="link" onPress={() => goPlace(p.id)} style={type.h21}>{p.name}</T><T style={[type.meta, { marginTop: 2 }]}>{metaLine}</T></View>
+      <View><T accessibilityRole="link" onPress={() => openPlace(p)} style={type.h21}>{p.name}</T><T style={[type.meta, { marginTop: 2 }]}>{metaLine}</T></View>
       {q ? <Quote size={26}>“{q.quote}”</Quote> : null}
       <Row gap={8}><AvStack users={rec.reviews.map(r => r.author)} size={30} colorFor={color} /><T style={[type.body14, font('body', 600), { flex: 1 }]}>{who}</T></Row>
       {because}{unmatched}
@@ -243,7 +244,7 @@ export function MatchCard({ m, onPlan, onDismiss }: { m: Match; onPlan: () => vo
         <Row gap={12}>
           <PlacePhoto p={p} size="t72" withPhoto />
           <Grow>
-            <T accessibilityRole="link" onPress={() => goPlace(p.id)} style={type.h21}>{p.name}</T>
+            <T accessibilityRole="link" onPress={() => openPlace(p)} style={type.h21}>{p.name}</T>
             <Row gap={6} style={{ marginTop: 2 }}><PlaceTag p={p} /><T style={type.meta}>{meta([p.area, price(p)])}</T></Row>
             <PhotoCredit p={p} />
           </Grow>
@@ -351,7 +352,7 @@ export function latestByPlan(messages: ChatMessage[]) {
 export function ReviewPhoto({ r, height, cover }: { r: FeedReview; height?: number; cover?: boolean }) {
   const nameOf = useNameOf();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Open ${r.place.name}`} onPress={() => goPlace(r.place.id)} style={[{ borderRadius: 10, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.lav2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }, cover ? { width: 64, height: 64, borderRadius: 6, backgroundColor: colors.lav4 } : { height }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Open ${r.place.name}`} onPress={() => openPlace(r.place)} style={[{ borderRadius: 10, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.lav2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }, cover ? { width: 64, height: 64, borderRadius: 6, backgroundColor: colors.lav4 } : { height }]}>
       {r.photo ? <Image accessibilityLabel={`${nameOf(r.author)}’s photo at ${r.place.name}`} source={{ uri: absolute(r.photo) }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /> : <Initials name={r.place.name} fs={cover ? 22 : 34} />}
     </Pressable>
   );
@@ -367,7 +368,7 @@ export function FeedCard({ r, onLike, onSave, onToggleComments, onComment }: { r
       <Row gap={10}>
         <Av user={r.author} size={36} bg={color(r.author)} />
         <Grow>
-          <T style={type.body14}><T style={font('body', 700)}>{nameOf(r.author)}</T> rated <T accessibilityRole="link" onPress={() => goPlace(p.id)} style={font('body', 700)}>{p.name}</T></T>
+          <T style={type.body14}><T style={font('body', 700)}>{nameOf(r.author)}</T> rated <T accessibilityRole="link" onPress={() => openPlace(p)} style={font('body', 700)}>{p.name}</T></T>
           <T style={type.meta12}>{meta([typeTag(p)[0], p.area, ago(r.date), r.synthetic ? 'demo' : ''])}</T>
         </Grow>
         <Score value={r.rating} />
@@ -401,7 +402,7 @@ export function SavesCard({ s }: { s: { author: User; at: string; places: Place[
           <T style={type.meta12}>{ago(s.at)}</T>
         </View>
       </Row>
-      <Row wrap gap={8}>{s.places.map(p => <LabelPill key={p.id} onPress={() => goPlace(p.id)}>{p.name}</LabelPill>)}</Row>
+      <Row wrap gap={8}>{s.places.map(p => <LabelPill key={p.id} onPress={() => openPlace(p)}>{p.name}</LabelPill>)}</Row>
     </Card>
   );
 }

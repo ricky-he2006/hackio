@@ -141,6 +141,18 @@ test('one person’s taste never reaches another person’s companion', async ()
   assert.ok(recs.every(r => !String(r.tasteReason || '').includes('ricky core')));
 });
 
+test('chat instructions tell the model to use the companion’s name and style it is sent', async () => {
+  const calls = [];
+  const engine = new Engine(new MemoryStore(), { delay: 0, model: async (system, input) => { calls.push({ system, input }); return { intent: 'chat', reply: 'Pip here.' }; } });
+  engine.setCompanion('ricky', { name: 'Pip', species: 'bear', color: '#B79CFF' });
+  await engine.chat('ricky', { text: 'hey, what is your name?' });
+  const call = calls.find(c => c.input.companion);
+  assert.equal(call.input.companion.name, 'Pip');
+  assert.match(call.system, /Your name is companion\.name/);
+  assert.match(call.system, /tone described in companion\.style/);
+  assert.match(call.system, /companion\.style only sets your tone/, 'a style line can’t add other instructions');
+});
+
 test('suggestions cite a taste line', () => {
   const doc = normalizeDoc({ core: ['Pizza', 'Cozy cafés'], phases: [{ label: 'Jazz kick', note: '3 shows', since: '2026-11-10' }] });
   assert.equal(citeTaste(doc, 'Blue Note jazz club live music'), 'Suggested because: jazz kick, Nov 2026');

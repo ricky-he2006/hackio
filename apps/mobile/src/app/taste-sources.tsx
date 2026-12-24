@@ -1,4 +1,4 @@
-/** Where the companion learns from: connect, update, or disconnect sources after onboarding. */
+/** Connections (opened from Settings and Taste): where the companion learns from; connect, update, or disconnect sources after onboarding. */
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Content, Screen, Titlebar } from '@/components/chrome';
@@ -15,7 +15,7 @@ export default function TasteSourcesScreen() {
   const name = companionName();
   return (
     <Screen bg={colors.white}>
-      <Titlebar title="Sources" />
+      <Titlebar title="Connections" />
       <Content gap={14}>
         <T style={[type.body14, { color: colors.muted }]}>{name} checks these every day or two and rewrites your taste every two weeks. Ingested titles are kept as plain notes.</T>
         <SourceRows view={view} onChange={refresh} />

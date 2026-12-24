@@ -1,5 +1,4 @@
 import { View } from 'react-native';
-import { markRead } from '@/actions';
 import { Content, Screen, Titlebar } from '@/components/chrome';
 import { Card, EmptyCard, Pill, T } from '@/components/ui';
 import { ago } from '@/lib/format';
@@ -13,13 +12,13 @@ export default function NotificationsScreen() {
   const list = S.notifications || [];
   return (
     <Screen>
-      <Titlebar title="Notifications" size="t30" right={list.length ? <Pill onPress={() => markRead(list.map(n => n.unreadKey))}>Mark all read</Pill> : null} />
+      <Titlebar title="Notifications" size="t30" right={list.length ? <Pill onPress={() => store.markRead(list.map(n => n.unreadKey))}>Mark all read</Pill> : null} />
       <Content gap={8}>
         {list.length ? list.map(n => {
           const read = store.ui.readNotifications.has(n.unreadKey);
           return (
             <Card key={n.id} pad="rowPad" row gap={10} sh={read ? undefined : 4} onPress={() => {
-              markRead([n.unreadKey]);
+              store.markRead([n.unreadKey]);
               openHref(n.href);
             }}>
               <View style={{ flex: 1 }}>

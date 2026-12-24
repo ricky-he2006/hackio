@@ -1,18 +1,26 @@
 /** Actions shared by several screens, ported from the click/submit handlers in public/app.js. */
 import * as Location from 'expo-location';
+import { Alert, Platform } from 'react-native';
 import { names, group, canPlan } from '@/lib/format';
 import { go, goThread, openPlan, replace, tab } from '@/nav';
+import { unregisterPush } from '@/lib/push';
 import { store } from '@/store';
 
-export async function ensureLocation() {
-  if (store.ui.location || store.ui.locationStatus === 'denied') return;
+/** Where the phone is. Asks iOS every time rather than remembering a "no", so turning location on in Settings works
+ *  without restarting. 'denied' means not allowed; 'fallback' means allowed, but the phone couldn't find itself. */
+export async function ensureLocation({ fresh = false } = {}) {
+  if (store.ui.location && !fresh) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') { store.ui.locationStatus = 'denied'; return; }
-    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-    store.ui.location = { lat: pos.coords.latitude, lon: pos.coords.longitude };
-    store.ui.locationStatus = 'live';
-  } catch { store.ui.location = null; store.ui.locationStatus = 'denied'; }
+    if (status !== 'granted') { store.ui.location = null; store.ui.locationStatus = 'denied'; return; }
+    // Indoors or with a weak signal the first fix can hang, so give up after a while and use the last known one.
+    const giveUp = new Promise<null>(done => { timer = setTimeout(() => done(null), 8000); });
+    const pos = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null), giveUp]) ?? await Location.getLastKnownPositionAsync();
+    store.ui.location = pos ? { lat: pos.coords.latitude, lon: pos.coords.longitude } : null;
+    store.ui.locationStatus = pos ? 'live' : 'fallback';
+  } catch { store.ui.location = null; store.ui.locationStatus = 'fallback'; }
+  finally { clearTimeout(timer); }
 }
 
 export async function sendChat(text: string, planId?: string) {
@@ -87,7 +95,11 @@ export async function proactiveStart(id: string) {
   openPlan(store.get().S?.plans || [], plan.planId);
 }
 
-export function markRead(keys: string[]) {
-  for (const k of keys) store.ui.readNotifications.add(k);
-  store.bump();
+export async function logOut() {
+  try { await unregisterPush(); await store.api('/logout', {}); } finally { await store.logoutLocal(); }
+}
+/** The button sits in reach on the You page, so ask first. */
+export function confirmLogOut(then: () => void) {
+  if (Platform.OS === 'web') { if (globalThis.confirm?.('Log out of Disco?')) then(); return; }
+  Alert.alert('Log out of Disco?', 'You can sign back in any time.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Log out', style: 'destructive', onPress: then }]);
 }

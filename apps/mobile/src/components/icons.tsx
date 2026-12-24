@@ -65,10 +65,21 @@ export const BellIcon = () => (
   </Svg>
 );
 /** Settings, as drawn in the v1 mocks (You.dc.html): a circle with eight rays. */
+/** A cog: eight teeth around a hole. */
+const COG = (() => {
+  const at = (deg: number, r: number) => `${(12 + r * Math.cos((deg * Math.PI) / 180)).toFixed(2)} ${(12 + r * Math.sin((deg * Math.PI) / 180)).toFixed(2)}`;
+  return `M${Array.from({ length: 8 }, (_, i) => i * 45).flatMap(a => [at(a - 14, 7.4), at(a - 9, 10.4), at(a + 9, 10.4), at(a + 14, 7.4)]).join('L')}Z`;
+})();
 export const SettingsIcon = () => (
-  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-    <Circle cx={12} cy={12} r={3} stroke={INK} strokeWidth={2.2} />
-    <Path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" stroke={INK} strokeWidth={2.2} />
+  <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+    <Path d={COG} stroke={INK} strokeWidth={2} strokeLinejoin="round" />
+    <Circle cx={12} cy={12} r={3} stroke={INK} strokeWidth={2} />
+  </Svg>
+);
+/** A door with an arrow leaving it. */
+export const LogOutIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Path d="M10 3.5H5.5a1.5 1.5 0 00-1.5 1.5v14a1.5 1.5 0 001.5 1.5H10M10 12h10.5M16.5 8l4 4-4 4" stroke={INK} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
 );
 export const GearIcon = () => (
